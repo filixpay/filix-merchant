@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-feedback";
-import { getStatusTagColor, formatAmount } from "./payment-split-model";
+import { formatAmount, toMuiChipColor } from "./payment-split-model";
 import PaymentSplitDetailsModal from "./PaymentSplitDetailsModal";
 import TradeNoText from "../TradeNoText";
 import { useSnackbar } from "notistack";
@@ -101,7 +101,7 @@ export default function PaymentSplitTable({
     onPageChange: (_: unknown, newPage: number) => onPageChange(newPage, pageSize),
     onRowsPerPageChange: (e: ChangeEvent<HTMLInputElement>) =>
       onPageChange(0, parseInt(e.target.value, 10)),
-    labelRowsPerPage: tCommon("pagination.rows_per_page" as any),
+    labelRowsPerPage: tCommon("rows_per_page"),
     labelDisplayedRows: ({ from, to, count }: { from: number; to: number; count: number }) =>
       `${from}–${to} / ${count !== -1 ? count : `more than ${to}`}`,
   };
@@ -151,7 +151,11 @@ export default function PaymentSplitTable({
                   </TableCell>
                   <TableCell>{t(`types.${r.paymentSplitType}`) || r.paymentSplitType}</TableCell>
                   <TableCell>
-                    <Chip label={t(`statuses.${r.paymentSplitStatus}`) || r.paymentSplitStatus} color={getStatusTagColor(r.paymentSplitStatus) as any} size="small" />
+                    <Chip
+                      label={t(`statuses.${r.paymentSplitStatus}`) || r.paymentSplitStatus}
+                      color={toMuiChipColor(r.paymentSplitStatus)}
+                      size="small"
+                    />
                   </TableCell>
                   <TableCell>
                     <Stack direction="column" spacing={0}>

@@ -131,7 +131,7 @@ export default function SettlementTable({ items, loading, isRefreshing = false, 
     onPageChange: (_: unknown, newPage: number) => onPageChange(newPage, pageSize),
     onRowsPerPageChange: (e: ChangeEvent<HTMLInputElement>) =>
       onPageChange(0, parseInt(e.target.value, 10)),
-    labelRowsPerPage: t("pagination.rows_per_page" as any),
+    labelRowsPerPage: t("pagination.rows_per_page" as Parameters<typeof t>[0]),
     labelDisplayedRows: ({ from, to, count }: { from: number; to: number; count: number }) => `${from}–${to} / ${count !== -1 ? count : `more than ${to}`}`,
   }
 
@@ -170,19 +170,19 @@ export default function SettlementTable({ items, loading, isRefreshing = false, 
             ) : (
               items.map((row) => (
                 <TableRow key={row.settlementId} hover>
-                  <TableCell>{renderCopyableId(row.settlementId, t("copy_settlement_id" as any))}</TableCell>
-                  <TableCell>{renderCopyableId(row.moneyInRef, t("copy_money_in_ref" as any))}</TableCell>
+                  <TableCell>{renderCopyableId(row.settlementId, t("copy_settlement_id" as Parameters<typeof t>[0]))}</TableCell>
+                  <TableCell>{renderCopyableId(row.moneyInRef, t("copy_money_in_ref" as Parameters<typeof t>[0]))}</TableCell>
                   <TableCell>{row.asset}</TableCell>
                   <TableCell align="right"><AmountCell amount={row.gross} asset={row.asset} locale={locale} /></TableCell>
                   <TableCell align="right"><AmountCell amount={row.fee} asset={row.asset} locale={locale} mutedWhenZero /></TableCell>
                   <TableCell align="right"><AmountCell amount={row.net} asset={row.asset} locale={locale} /></TableCell>
                   <TableCell>{formatTime(row.releasedAt, locale)}</TableCell>
-                  <TableCell><span className={reconBadgeClass(row.reconStatus)}>{t(`reconStatus.${row.reconStatus}` as any)}</span></TableCell>
+                  <TableCell><span className={reconBadgeClass(row.reconStatus)}>{t(`reconStatus.${row.reconStatus}` as Parameters<typeof t>[0])}</span></TableCell>
                   <TableCell>{row.provider ? row.provider : <span className={styles.mutedDash}>—</span>}</TableCell>
                   <TableCell align="right">
                     {onOpenDetail ? (
-                      <button type="button" className={styles.detailLink} aria-label={t("actions.view_detail" as any)} onClick={() => onOpenDetail(row.settlementId)}>
-                        {t("actions.view" as any)}
+                      <button type="button" className={styles.detailLink} aria-label={t("actions.view_detail" as Parameters<typeof t>[0])} onClick={() => onOpenDetail(row.settlementId)}>
+                        {t("actions.view" as Parameters<typeof t>[0])}
                         <ChevronRight size={13} strokeWidth={2} />
                       </button>
                     ) : null}

@@ -2,7 +2,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import MoneyMovementIdCell from "@/components/money/MoneyMovementIdCell";
 import AmountCell from "@/components/layout/AmountCell";
@@ -14,17 +14,11 @@ import {
   reportingTransactionFallbackPath,
   resolveReportingBusinessDetailPath,
 } from "@/lib/reporting/reporting-business-detail-path";
-import {
-  formatTransactionAmount,
-  formatTransactionDateTime,
-  type TransactionListQuery,
-} from "./transaction-list-model";
+import type { TransactionListQuery } from "./transaction-list-model";
 import styles from "./TransactionListTable.module.css";
 import listStyles from "@/components/money/MoneyListTable.module.css";
 import {
-  Box,
   CircularProgress,
-  IconButton,
   Paper,
   Table as MuiTable,
   TableBody,
@@ -33,8 +27,6 @@ import {
   TableHead,
   TablePagination,
   TableRow,
-  Tooltip,
-  Typography,
 } from "@mui/material";
 
 interface TransactionListTableProps {
@@ -101,55 +93,65 @@ export default function TransactionListTable({
     router.push(detailHref(row));
   };
 
+  type ColumnValue = TransactionReportRow[keyof TransactionReportRow] | undefined;
+
   const columns: Array<{
     title: string;
     dataIndex?: keyof TransactionReportRow;
     key: string;
     width?: number;
     align?: "right" | "center" | "left";
-    render?: (value: any, row: TransactionReportRow) => React.ReactNode;
+    render?: (value: ColumnValue, row: TransactionReportRow) => ReactNode;
   }> = [
     {
       title: t("columns.merchant_order_id"),
       dataIndex: "merchantOrderId",
       key: "merchantOrderId",
       width: 240,
-      render: (value: string, row) => <MoneyMovementIdCell value={value} href={detailHref(row)} />, // eslint-disable-line react/jsx-key
+      render: (value, row) => (
+        <MoneyMovementIdCell value={String(value ?? "")} href={detailHref(row)} />
+      ),
     },
     {
       title: t("columns.trade_no"),
       dataIndex: "tradeNo",
       key: "tradeNo",
       width: 240,
-      render: (value: string, row) => <MoneyMovementIdCell value={value} href={detailHref(row)} />, // eslint-disable-line react/jsx-key
+      render: (value, row) => (
+        <MoneyMovementIdCell value={String(value ?? "")} href={detailHref(row)} />
+      ),
     },
     {
       title: t("columns.order_type"),
       dataIndex: "orderType",
       key: "orderType",
       width: 120,
-      render: (orderType: string | null) => orderTypeLabel(orderType),
+      render: (orderType) => orderTypeLabel(typeof orderType === "string" ? orderType : null),
     },
     {
       title: t("columns.status"),
       dataIndex: "status",
       key: "status",
       width: 140,
-      render: (status: string) => <StatusBadge label={statusLabel(status)} tone={mapStatusToTone(status)} />, // eslint-disable-line react/jsx-key
+      render: (status) => {
+        const label = String(status ?? "");
+        return <StatusBadge label={statusLabel(label)} tone={mapStatusToTone(label)} />;
+      },
     },
     {
       title: t("columns.amount"),
       key: "amount",
       width: 140,
       align: "right",
-      render: (_, row) => <AmountCell amount={row.amount} currency={row.currency} alignRight />, // eslint-disable-line react/jsx-key
+      render: (_value, row) => <AmountCell amount={row.amount} currency={row.currency} alignRight />,
     },
     {
       title: t("columns.channel"),
       dataIndex: "channel",
       key: "channel",
       width: 120,
-      render: (value: string) => (value ? <span className={styles.channel}>{value}</span> : "—"),
+      render: (value) =>
+        typeof value === "string" && value ? <span className={styles.channel}>{value}</span> : "—",
     },
     {
       title: t("columns.created_at"),
@@ -157,7 +159,7 @@ export default function TransactionListTable({
       key: "createdAt",
       width: 180,
       align: "right",
-      render: (value: string) => <DateTimeCell value={value} />, // eslint-disable-line react/jsx-key
+      render: (value) => <DateTimeCell value={String(value ?? "")} />,
     },
   ];
 
@@ -171,7 +173,7 @@ export default function TransactionListTable({
     onPageChange: (_: unknown, newPage: number) => onQueryChange({ ...query, page: newPage, size: query.size }),
     onRowsPerPageChange: (e: ChangeEvent<HTMLInputElement>) =>
       onQueryChange({ ...query, page: 0, size: parseInt(e.target.value, 10) }),
-    labelRowsPerPage: t("pagination.rows_per_page" as any),
+    labelRowsPerPage: t("pagination.rows_per_page" as Parameters<typeof t>[0]),
     labelDisplayedRows: ({ from, to, count }: { from: number; to: number; count: number }) =>
       `${from}–${to} / ${count !== -1 ? count : `more than ${to}`}`,
   };
@@ -206,13 +208,14 @@ export default function TransactionListTable({
             ) : (
               items.map((row) => (
                 <TableRow key={row.reportId} hover onClick={() => openDetail(row)} sx={{ cursor: "pointer" }}>
-                  {columns.map((col) => (
-                    <TableCell key={col.key} align={col.align}>
-                      {col.render
-                        ? col.render((row as any)[col.dataIndex as keyof TransactionReportRow], row)
-                        : (row as any)[col.dataIndex as keyof TransactionReportRow]}
-                    </TableCell>
-                  ))}
+                  {columns.map((col) => {
+                    const value = col.dataIndex ? row[col.dataIndex] : undefined;
+                    return (
+                      <TableCell key={col.key} align={col.align}>
+                        {col.render ? col.render(value, row) : value}
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               ))
             )}

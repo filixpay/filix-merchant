@@ -1,3 +1,4 @@
+import type { ChipProps } from "@mui/material";
 import { PaymentSplitView } from "@/lib/api";
 
 export type PaymentSplitStatus = PaymentSplitView["paymentSplitStatus"];
@@ -11,6 +12,21 @@ export function getStatusTagColor(status: PaymentSplitStatus): string {
             return "error";
         case "PENDING":
             return "processing";
+        case "PROCESSING":
+            return "warning";
+        default:
+            return "default";
+    }
+}
+
+export function toMuiChipColor(status: PaymentSplitStatus): ChipProps["color"] {
+    switch (status) {
+        case "SUCCESS":
+            return "success";
+        case "FAILED":
+            return "error";
+        case "PENDING":
+            return "info";
         case "PROCESSING":
             return "warning";
         default:
