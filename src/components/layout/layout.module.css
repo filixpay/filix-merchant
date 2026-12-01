@@ -12,23 +12,21 @@
 }
 
 .sider {
-    position: fixed !important;
+    position: fixed;
     inset: 0 auto 0 0;
     height: 100vh;
     z-index: 50;
     border-right: 1px solid #e2e8f0;
-    background: #ffffff !important;
-    flex: 0 0 256px !important;
-    max-width: 256px !important;
-    min-width: 256px !important;
-    width: 256px !important;
+    background: #ffffff;
+    width: 256px;
+    max-width: 256px;
+    transition: width 0.2s ease, max-width 0.2s ease;
 }
 
-.sider:global(.ant-layout-sider-collapsed) {
-    flex: 0 0 64px !important;
-    max-width: 64px !important;
-    min-width: 64px !important;
-    width: 64px !important;
+/* Collapsed width driven by html[data-sidebar-collapsed] (set in merchant-shell). */
+:global(html[data-sidebar-collapsed="1"]) .sider {
+    width: 64px;
+    max-width: 64px;
 }
 
 .siderScroll {
@@ -158,7 +156,7 @@
     background: #ffffff;
 }
 
-.sider:global(.ant-layout-sider-collapsed) + .mainLayout {
+:global(html[data-sidebar-collapsed="1"]) .mainLayout {
     margin-left: 64px;
 }
 
@@ -457,8 +455,13 @@
     }
 
     .mainLayout,
-    .sider:global(.ant-layout-sider-collapsed) + .mainLayout {
+    :global(html[data-sidebar-collapsed="1"]) .mainLayout {
         margin-left: 0;
+    }
+
+    :global(html[data-sidebar-collapsed="1"]) .sider {
+        width: 256px;
+        max-width: 256px;
     }
 
     .mobileToggle {

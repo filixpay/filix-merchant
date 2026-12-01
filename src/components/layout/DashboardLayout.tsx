@@ -212,7 +212,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
 
     return (
-        <Box className={`${styles.shell} dashboard-typography`} sx={{ display: "flex" }}>
+        <Box className={`${styles.shell} dashboard-typography`}>
             <div
                 className={`${styles.mobileOverlay} ${isMobileMenuOpen ? styles.mobileOverlayOpen : ""}`}
                 onClick={() => setIsMobileMenuOpen(false)}

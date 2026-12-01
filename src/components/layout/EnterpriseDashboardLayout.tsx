@@ -33,6 +33,10 @@ import {
     enterpriseCodeToString,
     getStoredSelectedEnterpriseCode,
 } from "./enterprise-shell";
+import {
+    readSidebarCollapsed,
+    syncSidebarCollapsedDom,
+} from "./merchant-shell";
 import styles from "./layout.module.css";
 import SidebarCollapseToggle from "./SidebarCollapseToggle";
 import { sanitizeCallbackUrl } from "@/lib/auth/dashboard-route";
@@ -47,7 +51,11 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
     const tCommon = useTranslations("Common");
     const tEnterprise = useTranslations("Layout.enterprise");
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-    const [isCollapsed, setIsCollapsed] = useState(false);
+    const [isCollapsed, setIsCollapsed] = useState(readSidebarCollapsed);
+
+    useEffect(() => {
+        syncSidebarCollapsedDom(isCollapsed);
+    }, [isCollapsed]);
 
     const {
         enterprises,
@@ -137,7 +145,7 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
     }
 
     return (
-        <Box className={`${styles.shell} dashboard-typography`} sx={{ display: "flex" }}>
+        <Box className={`${styles.shell} dashboard-typography`}>
             <div
                 className={`${styles.mobileOverlay} ${isMobileMenuOpen ? styles.mobileOverlayOpen : ""}`}
                 onClick={() => setIsMobileMenuOpen(false)}
@@ -232,7 +240,14 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
 
             <SidebarCollapseToggle
                 collapsed={isCollapsed}
-                onToggle={() => setIsCollapsed((value) => !value)}
+                onToggle={() => {
+                    const next = !isCollapsed;
+                    setIsCollapsed(next);
+                    if (typeof window !== "undefined") {
+                        localStorage.setItem("sidebarCollapsed", String(next));
+                    }
+                    syncSidebarCollapsedDom(next);
+                }}
             />
 
             <Box component="main" className={`${styles.mainLayout} dashboard-shell-main`}>
