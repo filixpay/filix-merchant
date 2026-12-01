@@ -9,16 +9,19 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import { useTranslations, useLocale } from "next-intl";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
+/** @deprecated Legacy merchant/group switcher — kept for transition; use MerchantBusinessSwitcher */
+import IdentitySwitcher from "./IdentitySwitcher";
 import { clearStoredSelectedMerchantCode } from "@/lib/merchant/selected-merchant-code";
 import {
     buildDashboardMenuModel,
     getDefaultOpenKeys,
     getSelectedMenuKey,
     splitDashboardMenuForSider,
-    MuiMenuItems,
+    toAntdMenuItems,
 } from "./dashboard-menu";
 import { getRouteDashboardContentMode, resolveDashboardContentMode } from "./dashboard-content-mode";
 import {
+    getStoredSelectedMerchantId,
     readSidebarCollapsed,
     syncSidebarCollapsedDom,
 } from "./merchant-shell";
@@ -93,7 +96,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         : null;
 
     const {
+        merchants,
+        merchantsLoading,
         activeMerchant,
+        reloadMerchants,
         selectMerchant,
     } = useMerchantCapabilities(accessToken, businessAccountCode);
 
@@ -131,6 +137,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             router.push(`/${locale}/dashboard`);
         },
         [locale, router, selectBusinessAccount],
+    );
+
+    const handleMerchantSelect = useCallback(
+        (merchant: Parameters<typeof selectMerchant>[0]) => {
+            selectMerchant(merchant);
+            router.push(`/${locale}/dashboard`);
+        },
+        [locale, router, selectMerchant],
     );
 
     const menuModel = useMemo(
@@ -208,7 +222,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 className={`${styles.sider} dashboard-shell-sider ${isMobileMenuOpen ? styles.siderOpen : ""}`}
             >
                 <div className={styles.siderScroll}>
-                    {accessToken && (
+                    {(!isCollapsed || isMobileMenuOpen) && accessToken && (
                         <WorkspaceSwitcher
                             organization={activeOrganization}
                             organizations={organizations}

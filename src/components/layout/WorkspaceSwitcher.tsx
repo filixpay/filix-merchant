@@ -37,8 +37,6 @@ function CopyableCodeMeta({
   copiedLabel,
   stopPropagation = false,
 }: CopyableCodeMetaProps) {
-  const { enqueueSnackbar } = useSnackbar();
-
   const handleCopy = async (event: MouseEvent<HTMLButtonElement>) => {
     if (stopPropagation) {
       event.stopPropagation();
