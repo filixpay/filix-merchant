@@ -297,7 +297,7 @@ button {
   font-size: 13px;
 }
 
-/* Prevent sidebar layout flash before Ant Design styles hydrate */
+/* Prevent sidebar layout flash before React hydrates collapsed state */
 html[data-sidebar-collapsed="0"] .dashboard-shell-main {
   margin-left: 256px;
 }
@@ -306,10 +306,25 @@ html[data-sidebar-collapsed="1"] .dashboard-shell-main {
   margin-left: 64px;
 }
 
+html[data-sidebar-collapsed="0"] .dashboard-shell-sider {
+  width: 256px;
+  max-width: 256px;
+}
+
+html[data-sidebar-collapsed="1"] .dashboard-shell-sider {
+  width: 64px;
+  max-width: 64px;
+}
+
 @media (max-width: 768px) {
   html[data-sidebar-collapsed="0"] .dashboard-shell-main,
   html[data-sidebar-collapsed="1"] .dashboard-shell-main {
     margin-left: 0;
+  }
+
+  html[data-sidebar-collapsed="1"] .dashboard-shell-sider {
+    width: 256px;
+    max-width: 256px;
   }
 
   .dashboard-sidebar-collapse-rail {

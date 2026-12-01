@@ -3,7 +3,10 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Box, CircularProgress, Drawer } from "@mui/material";
+import Box from "@mui/material/Box";
+import Alert from "@mui/material/Alert";
+import CircularProgress from "@mui/material/CircularProgress";
+import Typography from "@mui/material/Typography";
 import { useTranslations, useLocale } from "next-intl";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
 import { clearStoredSelectedMerchantCode } from "@/lib/merchant/selected-merchant-code";
@@ -41,6 +44,7 @@ import { useDashboardContentMode } from "./dashboard-content-mode-context";
 import SidebarCollapseToggle from "./SidebarCollapseToggle";
 import DashboardHeader from "./DashboardHeader";
 import SupportFloatingEntry from "@/components/support/SupportFloatingEntry";
+import { MuiSidebarNav } from "./MuiSidebarNav";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
@@ -137,10 +141,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             }),
         [t, activeMerchant, moneyGate, moneyCapability],
     );
-    const { main: mainMenuItems, footer: footerMenuItems } = useMemo(
-        () => splitDashboardMenuForSider(menuModel),
-        [menuModel],
-    );
+    const menuItems = useMemo(() => {
+        return splitDashboardMenuForSider(menuModel);
+    }, [menuModel]);
 
     const selectedKey = getSelectedMenuKey(pathname, locale);
     const routeContentMode = getRouteDashboardContentMode(pathname);
@@ -179,19 +182,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     if (status === "loading" && !session) {
         return (
-            <Box
-                className={styles.authGate}
-                sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 2,
-                    minHeight: "100vh",
-                }}
-            >
-                <CircularProgress size={36} />
-                <span style={{ fontSize: 13, color: "#64748b" }}>{tCommon("loading")}</span>
+            <Box className={styles.authGate}>
+                <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+                    <CircularProgress size={36} />
+                    <Typography variant="body2" color="text.secondary">
+                        {tCommon("loading")}
+                    </Typography>
+                </Box>
             </Box>
         );
     }
@@ -201,25 +198,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
 
     return (
-        <Box
-            className={`${styles.shell} dashboard-typography`}
-            sx={{ display: "flex", minHeight: "100vh", bgcolor: "#ffffff" }}
-        >
-            {/* Mobile temporary Drawer */}
-            <Drawer
-                variant="temporary"
-                open={isMobileMenuOpen}
-                onClose={() => setIsMobileMenuOpen(false)}
-                ModalProps={{ keepMounted: true }}
-                sx={{
-                    display: { xs: "block", md: "none" },
-                    "& .MuiDrawer-paper": {
-                        width: 256,
-                        boxSizing: "border-box",
-                        borderRight: "1px solid #e2e8f0",
-                        bgcolor: "#ffffff",
-                    },
-                }}
+        <Box className={`${styles.shell} dashboard-typography`}>
+            <div
+                className={`${styles.mobileOverlay} ${isMobileMenuOpen ? styles.mobileOverlayOpen : ""}`}
+                onClick={() => setIsMobileMenuOpen(false)}
+            />
+
+            <aside
+                className={`${styles.sider} dashboard-shell-sider ${isMobileMenuOpen ? styles.siderOpen : ""}`}
             >
                 <div className={styles.siderScroll}>
                     {accessToken && (
@@ -235,105 +221,47 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                             canAccessEnterprisePortal={canAccessEnterprisePortal}
                         />
                     )}
+                    {false && (!isCollapsed || isMobileMenuOpen) && accessToken && (
+                        <IdentitySwitcher
+                            variant="sidebar"
+                            merchants={merchants}
+                            selectedMerchantId={activeMerchant?.id ?? getStoredSelectedMerchantId()}
+                            loading={merchantsLoading}
+                            onSelect={handleMerchantSelect}
+                            onMerchantsReload={reloadMerchants}
+                            accessToken={accessToken!}
+                        />
+                    )}
                     <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden" }}>
-                        <MuiMenuItems
-                            menuModel={mainMenuItems}
+                        <MuiSidebarNav
+                            items={menuItems.main}
                             locale={locale}
                             selectedKey={selectedKey}
                             openKeys={openKeys}
                             onOpenChange={setOpenKeys}
                             onNavigate={() => setIsMobileMenuOpen(false)}
-                            isCollapsed={false}
+                            isCollapsed={isCollapsed && !isMobileMenuOpen}
                         />
                     </Box>
-                    {footerMenuItems.length > 0 ? (
-                        <Box sx={{ flexShrink: 0, borderTop: "1px solid #e2e8f0", bgcolor: "#ffffff" }}>
-                            <MuiMenuItems
-                                menuModel={footerMenuItems}
+                    {menuItems.footer.length > 0 ? (
+                        <Box sx={{ borderTop: "1px solid #e2e8f0", bgcolor: "#ffffff" }}>
+                            <MuiSidebarNav
+                                items={menuItems.footer}
                                 locale={locale}
                                 selectedKey={selectedKey}
                                 openKeys={openKeys}
                                 onOpenChange={setOpenKeys}
                                 onNavigate={() => setIsMobileMenuOpen(false)}
-                                isCollapsed={false}
+                                isCollapsed={isCollapsed && !isMobileMenuOpen}
                             />
                         </Box>
                     ) : null}
                 </div>
-            </Drawer>
-
-            {/* Desktop permanent Drawer */}
-            <Drawer
-                variant="permanent"
-                className="dashboard-shell-sider"
-                sx={{
-                    display: { xs: "none", md: "block" },
-                    width: isCollapsed ? 64 : 256,
-                    flexShrink: 0,
-                    "& .MuiDrawer-paper": {
-                        width: isCollapsed ? 64 : 256,
-                        boxSizing: "border-box",
-                        border: "none",
-                        borderRight: "1px solid #e2e8f0",
-                        transition: "width 0.2s ease",
-                        overflowX: "hidden",
-                        bgcolor: "#ffffff",
-                    },
-                }}
-            >
-                <div className={styles.siderScroll}>
-                    {!isCollapsed && accessToken && (
-                        <WorkspaceSwitcher
-                            organization={activeOrganization}
-                            organizations={organizations}
-                            merchants={businessAccounts}
-                            activeMerchant={activeBusinessAccount}
-                            selectedMerchantCode={businessAccountCode}
-                            loading={organizationsLoading || businessAccountsLoading}
-                            onSelectMerchant={handleBusinessAccountSelect}
-                            onSelectOrganization={handleOrganizationSelect}
-                            canAccessEnterprisePortal={canAccessEnterprisePortal}
-                        />
-                    )}
-                    <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden" }}>
-                        <MuiMenuItems
-                            menuModel={mainMenuItems}
-                            locale={locale}
-                            selectedKey={selectedKey}
-                            openKeys={openKeys}
-                            onOpenChange={setOpenKeys}
-                            isCollapsed={isCollapsed}
-                        />
-                    </Box>
-                    {footerMenuItems.length > 0 ? (
-                        <Box sx={{ flexShrink: 0, borderTop: "1px solid #e2e8f0", bgcolor: "#ffffff" }}>
-                            <MuiMenuItems
-                                menuModel={footerMenuItems}
-                                locale={locale}
-                                selectedKey={selectedKey}
-                                openKeys={openKeys}
-                                onOpenChange={setOpenKeys}
-                                isCollapsed={isCollapsed}
-                            />
-                        </Box>
-                    ) : null}
-                </div>
-            </Drawer>
+            </aside>
 
             <SidebarCollapseToggle collapsed={isCollapsed} onToggle={toggleCollapsed} />
 
-            <Box
-                component="div"
-                className={`${styles.mainLayout} dashboard-shell-main`}
-                sx={{
-                    flexGrow: 1,
-                    minWidth: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    minHeight: "100vh",
-                    bgcolor: "#ffffff",
-                }}
-            >
+            <Box component="main" className={`${styles.mainLayout} dashboard-shell-main`}>
                 <DashboardHeader
                     menuModel={menuModel}
                     locale={locale}
@@ -346,7 +274,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <TaskUrgencyBanner layout="strip" />
                 </div>
 
-                <Box component="main" className={contentClassName} sx={{ flexGrow: 1, overflow: "auto" }}>
+                <div className={contentClassName}>
                     {merchantScopeDenied ? (
                         <Alert
                             severity="warning"
@@ -373,7 +301,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         </Alert>
                     ) : null}
                     {children}
-                </Box>
+                </div>
                 <SupportFloatingEntry />
             </Box>
         </Box>

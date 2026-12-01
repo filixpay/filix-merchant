@@ -1,7 +1,9 @@
 "use client";
 
-import { Alert, Button } from "@mui/material";
-import { useMemo } from "react";
+import React, { useMemo } from "react";
+import Box from "@mui/material/Box";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
 import { useTranslations } from "next-intl";
 import DashboardTableEmpty from "@/components/layout/DashboardTableEmpty";
 import DashboardTableError from "@/components/layout/DashboardTableError";
@@ -37,7 +39,7 @@ export function useDashboardTableFeedback({
     const tableLoading = loading || isRefreshing;
     const resolvedErrorDescription = errorDescription ?? tCommon("error");
 
-    const emptyComponent = useMemo(() => {
+    const emptyOverlay = useMemo(() => {
         if (tableState === "error") {
             return (
                 <DashboardTableError
@@ -49,11 +51,12 @@ export function useDashboardTableFeedback({
         return <DashboardTableEmpty description={emptyDescription} />;
     }, [tableState, resolvedErrorDescription, emptyDescription, onRetry]);
 
+    // Backwards compatibility for antd Table locale
     const locale = useMemo(
         () => ({
-            emptyText: emptyComponent,
+            emptyText: emptyOverlay,
         }),
-        [emptyComponent],
+        [emptyOverlay],
     );
 
     const refreshBanner =
@@ -62,10 +65,10 @@ export function useDashboardTableFeedback({
                 severity="warning"
                 action={
                     onRetry ? (
-                        <Button size="small" onClick={onRetry} color="inherit">
+                        <Button size="small" color="inherit" onClick={onRetry}>
                             {tCommon("refresh")}
                         </Button>
-                    ) : null
+                    ) : undefined
                 }
                 sx={{ mb: 1.5 }}
             >
@@ -73,5 +76,5 @@ export function useDashboardTableFeedback({
             </Alert>
         ) : null;
 
-    return { tableState, tableLoading, locale, emptyComponent, refreshBanner };
+    return { tableState, tableLoading, locale, emptyOverlay, refreshBanner };
 }

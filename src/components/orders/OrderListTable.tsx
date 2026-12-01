@@ -367,7 +367,185 @@ export default function OrderListTable({
         [subMerchants],
     );
 
-    const { tableLoading, emptyComponent, refreshBanner } = useDashboardTableFeedback({
+    const columns: ColumnsType<OrderView> = [
+        {
+            title: t('headers.order_id'),
+            width: 300,
+            render: (_, order) => (
+                <OrderIdCell
+                    merchantOrderId={order.merchantOrderId}
+                    tradeNo={order.tradeNo}
+                    onOpenDetails={() => handleViewDetails(order)}
+                />
+            ),
+        },
+        {
+            title: t('headers.order_type'),
+            width: 120,
+            render: (_, order) => {
+                const label = orderTypeLabel(order.orderType);
+                return label === '-' ? '-' : (
+                    <span className={styles.typeBadge}>{label}</span>
+                );
+            },
+        },
+        {
+            title: t('headers.sub_merchant_location'),
+            width: 190,
+            render: (_, order) => (
+                <>
+                    <span className={styles.merchantPrimary}>
+                        {order.subMerchantId
+                            ? subMerchantNameById.get(order.subMerchantId) || order.subMerchantId
+                            : '-'}
+                    </span>
+                    <span className={styles.merchantSecondary}>
+                        {order.locationId
+                            ? locationNameById.get(order.locationId) || order.locationId
+                            : '-'}
+                    </span>
+                </>
+            ),
+        },
+        {
+            title: t('headers.payment_channel'),
+            dataIndex: 'channelCode',
+            width: 130,
+            render: (channelCode) =>
+                channelCode ? (
+                    <span className={styles.channelBadge}>{channelCode}</span>
+                ) : (
+                    '-'
+                ),
+        },
+        {
+            title: t('headers.amount'),
+            width: 140,
+            align: 'right',
+            render: (_, order) => (
+                <AmountCell 
+                    amount={order.totalAmount?.amount ?? 0}
+                    currency={order.totalAmount?.currency ?? ''}
+                    alignRight
+                />
+            ),
+        },
+        {
+            title: t('headers.status'),
+            width: 130,
+            render: (_, order) => {
+                const status = getOrderStatus(order);
+                const label = ORDER_TRADE_STATUS_OPTIONS.includes(status as (typeof ORDER_TRADE_STATUS_OPTIONS)[number]) ? t(`trade_status.${status}` as Parameters<typeof t>[0]) : status;
+                return <StatusBadge label={label} tone={mapStatusToTone(status)} />;
+            },
+        },
+        {
+            title: t('headers.created_at'),
+            width: 160,
+            render: (_, order) => <DateTimeCell value={order.createdAt} />
+        },
+        {
+            title: tCommon('actions'),
+            key: 'actions',
+            align: 'right',
+            fixed: 'right',
+            width: 140,
+            render: (_, order) => {
+                const status = getOrderStatus(order);
+                const refundableAmount = getRefundableAmount(order);
+                const actions: OrderRowAction[] = [];
+
+                if (status === 'PENDING') {
+                    actions.push({
+                        key: 'payment',
+                        label: tCommon('initiate_payment'),
+                        icon: <CreditCard size={14} strokeWidth={2} />,
+                        onClick: () => handleInitiatePayment(order),
+                    });
+                }
+                if (status !== 'SUCCESS') {
+                    actions.push({
+                        key: 'missing',
+                        label: t('missing_deal'),
+                        icon: <AlertCircle size={14} strokeWidth={2} />,
+                        onClick: () => handleMissingOrder(order.merchantOrderId),
+                    });
+                }
+                if (status === 'SUCCESS' && refundableAmount > 0) {
+                    actions.push({
+                        key: 'refund',
+                        label: t('initiate_refund'),
+                        icon: <RotateCcw size={14} strokeWidth={2} />,
+                        onClick: () => {
+                            setRefundInitialData({
+                                tradeNo: order.tradeNo,
+                                amount: refundableAmount,
+                                currency: order.totalAmount?.currency,
+                            });
+                            setShowRefundModal(true);
+                        },
+                        danger: true,
+                    });
+                }
+                if (onCopyOrder) {
+                    actions.push({
+                        key: 'copy',
+                        label: t('copy_order'),
+                        icon: <Copy size={14} strokeWidth={2} />,
+                        onClick: () => onCopyOrder(order.merchantOrderId),
+                    });
+                }
+
+                if (actions.length === 0) {
+                    return <span className={styles.actionsEmpty}>-</span>;
+                }
+
+                const [primaryAction, ...overflowActions] = actions;
+                const overflowMenu: MenuProps = {
+                    items: overflowActions.map((action) => ({
+                        key: action.key,
+                        label: action.label,
+                        icon: action.icon,
+                        danger: action.danger,
+                    })),
+                    onClick: ({ key }) => {
+                        overflowActions.find((action) => action.key === key)?.onClick();
+                    },
+                };
+
+                return (
+                    <div className={styles.actionsCell}>
+                        <button
+                            type="button"
+                            className={[
+                                styles.actionLink,
+                                primaryAction.key === 'payment' ? styles.actionLinkPrimary : '',
+                                primaryAction.danger ? styles.actionLinkDanger : '',
+                            ]
+                                .filter(Boolean)
+                                .join(' ')}
+                            onClick={primaryAction.onClick}
+                        >
+                            {primaryAction.label}
+                        </button>
+                        {overflowActions.length > 0 ? (
+                            <Dropdown menu={overflowMenu} trigger={['click']}>
+                                <button
+                                    type="button"
+                                    className={styles.moreButton}
+                                    aria-label={tCommon('actions')}
+                                >
+                                    <MoreHorizontal size={16} strokeWidth={2} />
+                                </button>
+                            </Dropdown>
+                        ) : null}
+                    </div>
+                );
+            },
+        },
+    ];
+
+    const { tableLoading, locale: tableLocale, refreshBanner } = useDashboardTableFeedback({
         loading,
         isRefreshing,
         error,

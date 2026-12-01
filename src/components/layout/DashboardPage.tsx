@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { Box, Typography } from "@mui/material";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 import styles from "./layout.module.css";
 import type { DashboardContentMode } from "./dashboard-content-mode";
 import { useDashboardContentMode } from "./dashboard-content-mode-context";
@@ -37,10 +38,11 @@ export default function DashboardPage({
     return (
         <div className={styles.pageContainer}>
             <header className={styles.pageHeader}>
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2 }}>
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                     <div>
                         <Typography
                             variant="h2"
+                            component="h1"
                             sx={{
                                 m: 0,
                                 color: "#1e293b",
@@ -55,7 +57,7 @@ export default function DashboardPage({
                             <Typography
                                 variant="body2"
                                 color="text.secondary"
-                                sx={{ fontSize: 13, mt: 0.25, display: "block" }}
+                                sx={{ fontSize: 13, mt: 0.5, display: "block" }}
                             >
                                 {subtitle}
                             </Typography>

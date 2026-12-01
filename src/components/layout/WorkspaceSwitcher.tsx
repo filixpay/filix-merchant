@@ -2,8 +2,8 @@
 
 import { useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { Skeleton } from "@mui/material";
-import { useSnackbar } from "notistack";
+import Skeleton from "@mui/material/Skeleton";
+import { enqueueSnackbar } from "notistack";
 import { Copy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -145,7 +145,7 @@ export default function WorkspaceSwitcher({
     return (
       <div className={styles.container}>
         <div className={styles.summarySkeleton}>
-          <Skeleton variant="rounded" width="100%" height={38} sx={{ borderRadius: "8px" }} />
+          <Skeleton variant="rounded" height={40} />
         </div>
       </div>
     );
@@ -199,7 +199,7 @@ export default function WorkspaceSwitcher({
             </div>
             {merchantsLoading ? (
               <div className={styles.listSkeleton}>
-                <Skeleton variant="rounded" width="100%" height={56} sx={{ borderRadius: "8px" }} />
+                <Skeleton variant="rounded" height={60} />
               </div>
             ) : merchants.length === 0 ? (
               <div className={styles.emptyHint}>{t("no_business_accounts")}</div>

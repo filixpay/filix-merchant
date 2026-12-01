@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Box, Typography } from "@mui/material";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 import { Inbox } from "lucide-react";
 
 interface DashboardTableEmptyProps {
@@ -19,7 +20,6 @@ export default function DashboardTableEmpty({ description, action }: DashboardTa
                 alignItems: "center",
                 justifyContent: "center",
                 textAlign: "center",
-                color: "text.secondary",
             }}
         >
             <Box
@@ -31,13 +31,13 @@ export default function DashboardTableEmpty({ description, action }: DashboardTa
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    mb: 1.5,
                     color: "#94a3b8",
+                    mb: 1.5,
                 }}
             >
-                <Inbox size={24} strokeWidth={1.5} />
+                <Inbox size={24} />
             </Box>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: 13 }}>
+            <Typography variant="body2" sx={{ color: "#64748b", fontSize: 13 }}>
                 {description}
             </Typography>
             {action && <Box sx={{ mt: 2 }}>{action}</Box>}

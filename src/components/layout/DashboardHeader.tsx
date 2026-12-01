@@ -1,6 +1,6 @@
 "use client";
 
-import { IconButton } from "@mui/material";
+import IconButton from "@mui/material/IconButton";
 import { Menu as MenuIcon } from "lucide-react";
 import { useMemo } from "react";
 import { usePathname } from "next/navigation";
@@ -41,9 +41,10 @@ export default function DashboardHeader({
             <div className={styles.headerLeft}>
                 <IconButton
                     className={styles.mobileToggle}
+                    size="small"
                     onClick={onMobileMenuToggle}
                     aria-label="Toggle menu"
-                    size="small"
+                    sx={{ color: "text.secondary" }}
                 >
                     <MenuIcon size={20} strokeWidth={1.5} className={styles.headerIcon} />
                 </IconButton>

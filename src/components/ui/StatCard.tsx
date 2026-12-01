@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
-import { Box, Card, CardContent, Typography } from "@mui/material";
+import Box from "@mui/material/Box";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Typography from "@mui/material/Typography";
 
-export interface StatCardProps {
+interface StatCardProps {
     title: string;
     value: string | number;
     suffix?: string;
-    extra?: ReactNode;
+    extra?: React.ReactNode;
 }
 
 export function StatCard({ title, value, suffix, extra }: StatCardProps) {

@@ -1,7 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
-import { Avatar, Menu, MenuItem, Divider, Box } from "@mui/material";
+import { useState } from "react";
+import type { MouseEvent } from "react";
+import Avatar from "@mui/material/Avatar";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import Divider from "@mui/material/Divider";
+import Typography from "@mui/material/Typography";
 import { ChevronDown, LogOut } from "lucide-react";
 import { useTranslations } from "next-intl";
 import styles from "./layout.module.css";
@@ -25,7 +30,7 @@ export default function UserMenu({ email, avatarLetter = "U", onLogout }: UserMe
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     const open = Boolean(anchorEl);
 
-    const handleClick = (event: React.MouseEvent<HTMLElement>) => {
+    const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
         setAnchorEl(event.currentTarget);
     };
 
@@ -33,7 +38,7 @@ export default function UserMenu({ email, avatarLetter = "U", onLogout }: UserMe
         setAnchorEl(null);
     };
 
-    const handleLogoutClick = () => {
+    const handleLogout = () => {
         handleClose();
         onLogout();
     };
@@ -44,6 +49,7 @@ export default function UserMenu({ email, avatarLetter = "U", onLogout }: UserMe
                 type="button"
                 className={styles.userMenuTrigger}
                 aria-label={t("logout")}
+                aria-controls={open ? "user-menu" : undefined}
                 aria-haspopup="true"
                 aria-expanded={open ? "true" : undefined}
                 onClick={handleClick}
@@ -52,8 +58,8 @@ export default function UserMenu({ email, avatarLetter = "U", onLogout }: UserMe
                     sx={{
                         width: 28,
                         height: 28,
-                        bgcolor: "primary.main",
                         fontSize: 13,
+                        bgcolor: "primary.main",
                         fontWeight: 600,
                     }}
                 >
@@ -62,55 +68,52 @@ export default function UserMenu({ email, avatarLetter = "U", onLogout }: UserMe
                 <span className={styles.userMenuName}>{emailLocalPart(email)}</span>
                 <ChevronDown size={12} strokeWidth={1.75} className={styles.userMenuChevron} />
             </button>
-
             <Menu
+                id="user-menu"
                 anchorEl={anchorEl}
                 open={open}
                 onClose={handleClose}
-                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                transformOrigin={{ vertical: "top", horizontal: "right" }}
+                transformOrigin={{ horizontal: "right", vertical: "top" }}
+                anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
                 slotProps={{
                     paper: {
                         sx: {
                             mt: 1,
                             minWidth: 180,
-                            borderRadius: "8px",
-                            boxShadow: "0 4px 16px rgba(15, 23, 42, 0.12)",
-                            border: "1px solid #eef2f6",
+                            borderRadius: 1.5,
+                            boxShadow: "0 4px 20px -2px rgba(0,0,0,0.12), 0 2px 6px -1px rgba(0,0,0,0.06)",
                         },
                     },
                 }}
             >
-                <Box sx={{ px: 2, py: 1 }}>
-                    <Box
+                <MenuItem disabled sx={{ opacity: "1 !important", py: 1 }}>
+                    <Typography
+                        variant="body2"
                         sx={{
-                            fontSize: 12,
                             color: "text.secondary",
+                            fontSize: 12,
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             whiteSpace: "nowrap",
+                            maxWidth: 200,
                         }}
                         title={email ?? undefined}
                     >
                         {email ?? t("logout")}
-                    </Box>
-                </Box>
+                    </Typography>
+                </MenuItem>
                 <Divider sx={{ my: 0.5 }} />
                 <MenuItem
-                    onClick={handleLogoutClick}
+                    onClick={handleLogout}
                     sx={{
-                        py: 1,
-                        px: 2,
-                        fontSize: 13,
                         color: "error.main",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1,
-                        "&:hover": { bgcolor: "#fef2f2" },
+                        fontSize: 13,
+                        gap: 1.5,
+                        "&:hover": { bgcolor: "error.lighter", color: "error.dark" },
                     }}
                 >
                     <LogOut size={14} strokeWidth={1.75} />
-                    <span>{t("logout")}</span>
+                    {t("logout")}
                 </MenuItem>
             </Menu>
         </>

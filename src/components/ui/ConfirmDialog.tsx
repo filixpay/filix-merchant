@@ -1,23 +1,22 @@
-import type { ReactNode } from "react";
 import {
+    Button,
     Dialog,
-    DialogTitle,
+    DialogActions,
     DialogContent,
     DialogContentText,
-    DialogActions,
-    Button,
+    DialogTitle,
 } from "@mui/material";
 
-export interface ConfirmDialogProps {
+interface ConfirmDialogProps {
     open: boolean;
     title: string;
-    content: ReactNode;
+    content: React.ReactNode;
     confirmText?: string;
     cancelText?: string;
-    confirmColor?: "primary" | "error" | "warning" | "info" | "success" | "inherit";
-    onConfirm: () => void;
-    onCancel: () => void;
+    confirmColor?: "primary" | "error" | "warning" | "info" | "success";
     loading?: boolean;
+    onConfirm: () => void;
+    onClose: () => void;
 }
 
 export function ConfirmDialog({
@@ -27,12 +26,12 @@ export function ConfirmDialog({
     confirmText = "确认",
     cancelText = "取消",
     confirmColor = "primary",
-    onConfirm,
-    onCancel,
     loading = false,
+    onConfirm,
+    onClose,
 }: ConfirmDialogProps) {
     return (
-        <Dialog open={open} onClose={loading ? undefined : onCancel} maxWidth="xs" fullWidth>
+        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
             <DialogTitle>{title}</DialogTitle>
             <DialogContent>
                 {typeof content === "string" ? (
@@ -42,14 +41,15 @@ export function ConfirmDialog({
                 )}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onCancel} disabled={loading}>
+                <Button onClick={onClose} disabled={loading}>
                     {cancelText}
                 </Button>
                 <Button
                     onClick={onConfirm}
-                    color={confirmColor}
                     variant="contained"
+                    color={confirmColor}
                     disabled={loading}
+                    autoFocus
                 >
                     {confirmText}
                 </Button>

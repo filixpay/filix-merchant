@@ -1,3 +1,4 @@
+// src/lib/theme/mui-theme.ts
 import { createTheme } from "@mui/material/styles";
 import { zhCN } from "@mui/material/locale";
 
@@ -37,7 +38,7 @@ export const muiTheme = createTheme(
             caption: { fontSize: 12, lineHeight: 1.5, color: "#64748b" },
         },
         shape: { borderRadius: 6 },
-        spacing: 4, // 1 unit = 4px
+        spacing: 4,
         components: {
             MuiButton: {
                 defaultProps: { disableElevation: true },
@@ -64,14 +65,11 @@ export const muiTheme = createTheme(
                     root: {
                         borderRadius: 8,
                         border: "1px solid #eef2f6",
-                        boxShadow:
-                            "0 1px 3px 0 rgba(0,0,0,0.04), 0 1px 2px -1px rgba(0,0,0,0.03)",
+                        boxShadow: "0 1px 3px 0 rgba(0,0,0,0.04), 0 1px 2px -1px rgba(0,0,0,0.03)",
                     },
                 },
             },
-            MuiDialog: {
-                styleOverrides: { paper: { borderRadius: 10 } },
-            },
+            MuiDialog: { styleOverrides: { paper: { borderRadius: 10 } } },
             MuiChip: {
                 styleOverrides: {
                     root: { fontSize: 12, height: 22, borderRadius: 4 },
@@ -101,12 +99,8 @@ export const muiTheme = createTheme(
                             borderBottom: "1px solid #f1f5f9",
                             padding: "12px 16px",
                         },
-                        "& .MuiTableRow-root:hover .MuiTableCell-root": {
-                            backgroundColor: "#f8fafc",
-                        },
-                        "& .MuiTableRow-root:last-child .MuiTableCell-root": {
-                            borderBottom: "none",
-                        },
+                        "& .MuiTableRow-root:hover .MuiTableCell-root": { backgroundColor: "#f8fafc" },
+                        "& .MuiTableRow-root:last-child .MuiTableCell-root": { borderBottom: "none" },
                     },
                 },
             },

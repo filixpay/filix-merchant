@@ -55,7 +55,78 @@ export default function RefundListTable({
     const t = useTranslations("Refunds");
     const tCommon = useTranslations("Common");
 
-    const { tableLoading, emptyComponent, refreshBanner } = useDashboardTableFeedback({
+    const columns: ColumnsType<RefundView> = [
+        {
+            title: t("headers.refund_id"),
+            key: "refundId",
+            render: (_, refund) => (
+                <Space direction="vertical" size={0}>
+                    <Typography.Text>{refund.refundId}</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        {refund.merchantRefundId}
+                    </Typography.Text>
+                </Space>
+            ),
+        },
+        {
+            title: t("headers.order_id"),
+            key: "paymentId",
+            render: (_, refund) => refund.paymentId || "-",
+        },
+        {
+            title: t("headers.amount"),
+            key: "amount",
+            align: "right",
+            width: 140,
+            render: (_, refund) => (
+                <AmountCell 
+                    amount={refund.amount ?? 0}
+                    currency={""}
+                    alignRight
+                />
+            ),
+        },
+        {
+            title: t("headers.status"),
+            key: "status",
+            width: 130,
+            render: (_, refund) => {
+                const key = refundStatusI18nKey(refund.status);
+                const label = key ? t(`status.${key}` as Parameters<typeof t>[0]) : refund.status;
+                let tone: StatusBadgeTone = "neutral";
+                switch (refund.status) {
+                    case "COMPLETED": tone = "success"; break;
+                    case "PENDING": tone = "processing"; break;
+                    case "FAILED":
+                    case "REJECTED": tone = "danger"; break;
+                    case "CANCELED": tone = "neutral"; break;
+                }
+                return <StatusBadge label={label} tone={tone} />;
+            },
+        },
+        {
+            title: t("headers.created_at"),
+            key: "createdAt",
+            width: 160,
+            render: (_, refund) => <DateTimeCell value={refund.createdAt} />,
+        },
+        {
+            title: tCommon("actions"),
+            key: "actions",
+            align: "right",
+            width: 80,
+            render: (_, refund) => (
+                <Button
+                    size="small"
+                    icon={<EyeOutlined />}
+                    title={t("details.view")}
+                    onClick={() => onViewDetails?.(refund.merchantRefundId)}
+                />
+            ),
+        },
+    ];
+
+    const { tableLoading, locale, refreshBanner } = useDashboardTableFeedback({
         loading,
         isRefreshing,
         error,

@@ -4,21 +4,17 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-    Alert,
-    Avatar,
-    Box,
-    Button,
-    CircularProgress,
-    Drawer,
-    IconButton,
-    Stack,
-    List,
-    ListItemButton,
-    ListItemText,
-    Tooltip,
-    Typography,
-} from "@mui/material";
+import Box from "@mui/material/Box";
+import Alert from "@mui/material/Alert";
+import Avatar from "@mui/material/Avatar";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import CircularProgress from "@mui/material/CircularProgress";
+import Typography from "@mui/material/Typography";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import ListItemText from "@mui/material/ListItemText";
+import Tooltip from "@mui/material/Tooltip";
 import { LogOut, Menu as MenuIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -37,6 +33,10 @@ import {
     enterpriseCodeToString,
     getStoredSelectedEnterpriseCode,
 } from "./enterprise-shell";
+import {
+    readSidebarCollapsed,
+    syncSidebarCollapsedDom,
+} from "./merchant-shell";
 import styles from "./layout.module.css";
 import SidebarCollapseToggle from "./SidebarCollapseToggle";
 import { sanitizeCallbackUrl } from "@/lib/auth/dashboard-route";
@@ -51,7 +51,11 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
     const tCommon = useTranslations("Common");
     const tEnterprise = useTranslations("Layout.enterprise");
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-    const [isCollapsed, setIsCollapsed] = useState(false);
+    const [isCollapsed, setIsCollapsed] = useState(readSidebarCollapsed);
+
+    useEffect(() => {
+        syncSidebarCollapsedDom(isCollapsed);
+    }, [isCollapsed]);
 
     const {
         enterprises,
@@ -99,9 +103,9 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
         [locale, router, selectEnterprise],
     );
 
-    const enterpriseMenuItems = useMemo(
+    const menuItems = useMemo(
         () => buildEnterpriseMenuModel(tEnterprise, locale),
-        [locale, tEnterprise],
+        [tEnterprise, locale],
     );
 
     const selectedKey = getEnterpriseSelectedMenuKey(pathname, locale);
@@ -125,19 +129,13 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
 
     if (status === "loading" && !session) {
         return (
-            <Box
-                className={styles.authGate}
-                sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 2,
-                    minHeight: "100vh",
-                }}
-            >
-                <CircularProgress size={36} />
-                <span style={{ fontSize: 13, color: "#64748b" }}>{tCommon("loading")}</span>
+            <Box className={styles.authGate}>
+                <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+                    <CircularProgress size={36} />
+                    <Typography variant="body2" color="text.secondary">
+                        {tCommon("loading")}
+                    </Typography>
+                </Box>
             </Box>
         );
     }
@@ -147,25 +145,14 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
     }
 
     return (
-        <Box
-            className={`${styles.shell} dashboard-typography`}
-            sx={{ display: "flex", minHeight: "100vh", bgcolor: "#ffffff" }}
-        >
-            {/* Mobile Drawer */}
-            <Drawer
-                variant="temporary"
-                open={isMobileMenuOpen}
-                onClose={() => setIsMobileMenuOpen(false)}
-                ModalProps={{ keepMounted: true }}
-                sx={{
-                    display: { xs: "block", md: "none" },
-                    "& .MuiDrawer-paper": {
-                        width: 256,
-                        boxSizing: "border-box",
-                        borderRight: "1px solid #e2e8f0",
-                        bgcolor: "#ffffff",
-                    },
-                }}
+        <Box className={`${styles.shell} dashboard-typography`}>
+            <div
+                className={`${styles.mobileOverlay} ${isMobileMenuOpen ? styles.mobileOverlayOpen : ""}`}
+                onClick={() => setIsMobileMenuOpen(false)}
+            />
+
+            <aside
+                className={`${styles.sider} dashboard-shell-sider ${isMobileMenuOpen ? styles.siderOpen : ""}`}
             >
                 <div className={styles.siderScroll}>
                     {accessToken && (
@@ -181,200 +168,97 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
                             onSelect={handleEnterpriseSelect}
                         />
                     )}
-                    <List dense disablePadding sx={{ py: 0.5 }}>
-                        {enterpriseMenuItems.map((item) => {
-                            const isSelected = selectedKey === item.key;
-                            return (
-                                <ListItemButton
-                                    key={item.key}
-                                    component={Link}
-                                    href={item.href}
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                    selected={isSelected}
-                                    sx={{
-                                        minHeight: 32,
-                                        height: 32,
-                                        px: 2,
-                                        mx: 1,
-                                        my: "1px",
-                                        borderRadius: "6px",
-                                        position: "relative",
-                                        color: isSelected ? "primary.main" : "text.secondary",
-                                        bgcolor: isSelected ? "#eff6ff !important" : "transparent",
-                                        fontWeight: isSelected ? 600 : 500,
-                                        fontSize: 13,
-                                        "&:hover": {
-                                            bgcolor: isSelected ? "#eff6ff" : "#f1f5f9",
-                                            color: isSelected ? "primary.main" : "#0f172a",
-                                        },
-                                        ...(isSelected && {
-                                            "&::before": {
-                                                content: '""',
-                                                position: "absolute",
-                                                left: 0,
-                                                top: "50%",
-                                                transform: "translateY(-50%)",
-                                                width: "3px",
-                                                height: "16px",
-                                                bgcolor: "primary.main",
-                                                borderRadius: "0 999px 999px 0",
+                    <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", px: 1, py: 0.5 }}>
+                        <List dense disablePadding>
+                            {menuItems.map((item) => {
+                                const isSelected = item.key === selectedKey;
+                                const itemContent = (
+                                    <ListItemButton
+                                        key={item.key}
+                                        component={Link}
+                                        href={item.href}
+                                        onClick={() => setIsMobileMenuOpen(false)}
+                                        selected={isSelected}
+                                        sx={{
+                                            minHeight: 32,
+                                            py: 0.5,
+                                            px: isCollapsed ? 1 : 1.5,
+                                            my: 0.25,
+                                            borderRadius: 1.5,
+                                            justifyContent: isCollapsed ? "center" : "flex-start",
+                                            color: isSelected ? "#2563eb" : "#64748b",
+                                            bgcolor: isSelected ? "#eff6ff !important" : "transparent",
+                                            position: "relative",
+                                            "&:hover": {
+                                                bgcolor: isSelected ? "#eff6ff" : "#f1f5f9",
+                                                color: isSelected ? "#2563eb" : "#0f172a",
                                             },
-                                        }),
-                                    }}
-                                >
-                                    <ListItemText
-                                        primary={
-                                            <Typography
-                                                sx={{
-                                                    fontSize: 13,
-                                                    fontWeight: isSelected ? 600 : 500,
-                                                    whiteSpace: "nowrap",
-                                                    overflow: "hidden",
-                                                    textOverflow: "ellipsis",
-                                                }}
-                                            >
-                                                {item.label}
-                                            </Typography>
-                                        }
-                                        sx={{ m: 0 }}
-                                    />
-                                </ListItemButton>
-                            );
-                        })}
-                    </List>
-                </div>
-            </Drawer>
-
-            {/* Desktop permanent Drawer */}
-            <Drawer
-                variant="permanent"
-                className="dashboard-shell-sider"
-                sx={{
-                    display: { xs: "none", md: "block" },
-                    width: isCollapsed ? 64 : 256,
-                    flexShrink: 0,
-                    "& .MuiDrawer-paper": {
-                        width: isCollapsed ? 64 : 256,
-                        boxSizing: "border-box",
-                        border: "none",
-                        borderRight: "1px solid #e2e8f0",
-                        transition: "width 0.2s ease",
-                        overflowX: "hidden",
-                        bgcolor: "#ffffff",
-                    },
-                }}
-            >
-                <div className={styles.siderScroll}>
-                    {!isCollapsed && accessToken && (
-                        <EnterpriseSwitcher
-                            variant="sidebar"
-                            enterprises={enterprises}
-                            selectedEnterpriseCode={
-                                activeEnterprise
-                                    ? enterpriseCodeToString(activeEnterprise.enterpriseCode)
-                                    : selectedEnterpriseCode
-                            }
-                            loading={enterprisesLoading}
-                            onSelect={handleEnterpriseSelect}
-                        />
-                    )}
-                    <List dense disablePadding sx={{ py: 0.5 }}>
-                        {enterpriseMenuItems.map((item) => {
-                            const isSelected = selectedKey === item.key;
-                            const btn = (
-                                <ListItemButton
-                                    key={item.key}
-                                    component={Link}
-                                    href={item.href}
-                                    selected={isSelected}
-                                    sx={{
-                                        minHeight: 32,
-                                        height: 32,
-                                        px: isCollapsed ? 1.5 : 2,
-                                        mx: 1,
-                                        my: "1px",
-                                        borderRadius: "6px",
-                                        position: "relative",
-                                        justifyContent: isCollapsed ? "center" : "flex-start",
-                                        color: isSelected ? "primary.main" : "text.secondary",
-                                        bgcolor: isSelected ? "#eff6ff !important" : "transparent",
-                                        fontWeight: isSelected ? 600 : 500,
-                                        fontSize: 13,
-                                        "&:hover": {
-                                            bgcolor: isSelected ? "#eff6ff" : "#f1f5f9",
-                                            color: isSelected ? "primary.main" : "#0f172a",
-                                        },
-                                        ...(isSelected && {
-                                            "&::before": {
-                                                content: '""',
-                                                position: "absolute",
-                                                left: 0,
-                                                top: "50%",
-                                                transform: "translateY(-50%)",
-                                                width: "3px",
-                                                height: "16px",
-                                                bgcolor: "primary.main",
-                                                borderRadius: "0 999px 999px 0",
-                                            },
-                                        }),
-                                    }}
-                                >
-                                    {!isCollapsed && (
+                                            ...(isSelected && {
+                                                "&::before": {
+                                                    content: '""',
+                                                    position: "absolute",
+                                                    left: 0,
+                                                    top: "50%",
+                                                    transform: "translateY(-50%)",
+                                                    width: 3,
+                                                    height: 16,
+                                                    bgcolor: "#2563eb",
+                                                    borderRadius: "0 4px 4px 0",
+                                                },
+                                            }),
+                                        }}
+                                    >
                                         <ListItemText
                                             primary={
                                                 <Typography
                                                     sx={{
                                                         fontSize: 13,
                                                         fontWeight: isSelected ? 600 : 500,
-                                                        whiteSpace: "nowrap",
-                                                        overflow: "hidden",
-                                                        textOverflow: "ellipsis",
+                                                        lineHeight: "20px",
                                                     }}
                                                 >
-                                                    {item.label}
+                                                    {isCollapsed ? item.label.slice(0, 1) : item.label}
                                                 </Typography>
                                             }
-                                            sx={{ m: 0 }}
                                         />
-                                    )}
-                                </ListItemButton>
-                            );
-                            return isCollapsed ? (
-                                <Tooltip key={item.key} title={item.label} placement="right">
-                                    {btn}
-                                </Tooltip>
-                            ) : (
-                                btn
-                            );
-                        })}
-                    </List>
+                                    </ListItemButton>
+                                );
+
+                                if (isCollapsed) {
+                                    return (
+                                        <Tooltip key={item.key} title={item.label} placement="right" arrow>
+                                            {itemContent}
+                                        </Tooltip>
+                                    );
+                                }
+                                return itemContent;
+                            })}
+                        </List>
+                    </Box>
                 </div>
-            </Drawer>
+            </aside>
 
             <SidebarCollapseToggle
                 collapsed={isCollapsed}
-                onToggle={() => setIsCollapsed((value) => !value)}
+                onToggle={() => {
+                    const next = !isCollapsed;
+                    setIsCollapsed(next);
+                    if (typeof window !== "undefined") {
+                        localStorage.setItem("sidebarCollapsed", String(next));
+                    }
+                    syncSidebarCollapsedDom(next);
+                }}
             />
 
-            <Box
-                component="div"
-                className={`${styles.mainLayout} dashboard-shell-main`}
-                sx={{
-                    flexGrow: 1,
-                    minWidth: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    minHeight: "100vh",
-                    bgcolor: "#ffffff",
-                }}
-            >
-                <Box component="header" className={styles.header}>
+            <Box component="main" className={`${styles.mainLayout} dashboard-shell-main`}>
+                <header className={styles.header}>
                     <div className={styles.headerLeft}>
                         <IconButton
                             className={styles.mobileToggle}
+                            size="small"
                             onClick={() => setIsMobileMenuOpen((open) => !open)}
                             aria-label="Toggle menu"
-                            size="small"
+                            sx={{ color: "text.secondary" }}
                         >
                             <MenuIcon size={20} strokeWidth={1.5} className={styles.headerIcon} />
                         </IconButton>
@@ -390,36 +274,36 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
                         )}
                     </div>
                     <div className={styles.headerRight}>
-                        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }} className={styles.headerActions}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                             <LanguageSwitcher />
                             <Avatar
                                 sx={{
-                                    width: 32,
-                                    height: 32,
+                                    width: 28,
+                                    height: 28,
+                                    fontSize: 13,
                                     bgcolor: "primary.main",
-                                    fontSize: 14,
                                     fontWeight: 600,
                                 }}
                             >
                                 {session?.user?.name?.[0] || "E"}
                             </Avatar>
                             <Button
-                                variant="text"
-                                startIcon={<LogOut size={16} strokeWidth={1.5} />}
+                                size="small"
                                 onClick={handleLogout}
+                                startIcon={<LogOut size={16} strokeWidth={1.5} />}
                                 sx={{
                                     color: "text.secondary",
-                                    fontSize: 13,
-                                    "&:hover": { color: "text.primary" },
+                                    textTransform: "none",
+                                    "&:hover": { color: "error.main" },
                                 }}
                             >
                                 {t("logout")}
                             </Button>
-                        </Stack>
+                        </Box>
                     </div>
-                </Box>
+                </header>
 
-                <Box component="main" className={styles.content} sx={{ flexGrow: 1, overflow: "auto" }}>
+                <div className={styles.content}>
                     {!selectedEnterpriseCode &&
                         enterprises.length === 0 &&
                         !enterprisesLoading && (
@@ -427,12 +311,12 @@ export default function EnterpriseDashboardLayout({ children }: { children: Reac
                                 severity="info"
                                 sx={{ mb: 2 }}
                             >
-                                <strong>{tEnterprise("no_enterprises_title")}</strong>:{" "}
-                                {tEnterprise("no_enterprises_desc")}
+                                <strong>{tEnterprise("no_enterprises_title")}</strong>
+                                <div>{tEnterprise("no_enterprises_desc")}</div>
                             </Alert>
                         )}
                     {children}
-                </Box>
+                </div>
             </Box>
         </Box>
     );
