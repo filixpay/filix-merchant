@@ -78,7 +78,7 @@ export default function RefundListTable({
             width: 130,
             render: (_, refund) => {
                 const key = refundStatusI18nKey(refund.status);
-                const label = key ? t(`status.${key}` as any) : refund.status;
+                const label = key ? t(`status.${key}` as Parameters<typeof t>[0]) : refund.status;
                 let tone: StatusBadgeTone = "neutral";
                 switch (refund.status) {
                     case "COMPLETED": tone = "success"; break;

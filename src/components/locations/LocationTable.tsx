@@ -101,7 +101,7 @@ export default function LocationTable({
             key: "status",
             render: (_, record) => (
                 <StatusBadge 
-                    label={getLocationStatusLabel(record.status, (key: any) => t(key as any))} 
+                    label={getLocationStatusLabel(record.status, (key: string) => t(key as Parameters<typeof t>[0]))} 
                     tone={mapStatusToTone(record.status)} 
                 />
             ),
@@ -111,7 +111,7 @@ export default function LocationTable({
             key: "default",
             render: (_, record) => (
                 <StatusBadge 
-                    label={getLocationDefaultLabel(record.default, (key) => tCommon(key as any))}
+                    label={getLocationDefaultLabel(record.default, (key) => tCommon(key as Parameters<typeof tCommon>[0]))}
                     tone={record.default ? "info" : "neutral"}
                     hideDot
                 />

@@ -281,7 +281,7 @@ export default function OrderListTable({
             width: 130,
             render: (_, order) => {
                 const status = getOrderStatus(order);
-                const label = ORDER_TRADE_STATUS_OPTIONS.includes(status as any) ? t(`trade_status.${status}` as any) : status;
+                const label = ORDER_TRADE_STATUS_OPTIONS.includes(status as (typeof ORDER_TRADE_STATUS_OPTIONS)[number]) ? t(`trade_status.${status}` as Parameters<typeof t>[0]) : status;
                 return <StatusBadge label={label} tone={mapStatusToTone(status)} />;
             },
         },
