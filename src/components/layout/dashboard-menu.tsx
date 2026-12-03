@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import type { MenuProps } from "antd";
 import {
     List,
     ListItemButton,
@@ -55,7 +54,6 @@ import {
 } from "lucide-react";
 import type { MerchantDetailView, MoneyAssetCapability, MoneyGate } from "@/lib/api";
 import { isTrialMerchant } from "@/lib/merchant/merchant-tier";
-import styles from "./layout.module.css";
 
 export type DashboardMenuItem = {
     key: string;
@@ -566,44 +564,6 @@ export function splitDashboardMenuForSider(menuModel: DashboardMenuItem[]): {
     }
     return { main, footer };
 }
-
-export function toAntdMenuItems(
-    menuModel: DashboardMenuItem[],
-    locale: string,
-    onNavigate: () => void,
-): NonNullable<MenuProps["items"]> {
-    return menuModel
-        .filter((menuItem) => menuItem.visible !== false)
-        .map((menuItem) => {
-            const Icon = menuItem.icon;
-            const icon = <Icon className={styles.menuIcon} size={16} strokeWidth={1.75} />;
-
-            if (menuItem.children?.length) {
-                const children = toAntdMenuItems(menuItem.children, locale, onNavigate);
-                if (!children.length) {
-                    return null;
-                }
-                return {
-                    key: menuItem.key,
-                    icon,
-                    label: menuItem.label,
-                    children,
-                };
-            }
-
-            return {
-                key: localizedHref(locale, menuItem.href ?? "/dashboard"),
-                icon,
-                label: (
-                    <Link href={localizedHref(locale, menuItem.href ?? "/dashboard")} onClick={onNavigate}>
-                        {menuItem.label}
-                    </Link>
-                ),
-            };
-        })
-        .filter((entry): entry is NonNullable<typeof entry> => entry != null);
-}
-
 
 export interface MuiMenuItemsProps {
     menuModel: DashboardMenuItem[];

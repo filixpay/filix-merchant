@@ -4510,7 +4510,8 @@
     "download": "ダウンロード",
     "back": "戻る",
     "view": "表示",
-    "total": "合計"
+    "total": "合計",
+    "rows_per_page": "ページあたりの行数"
   },
   "CreditLimit": {
     "title": "与信限度額管理",

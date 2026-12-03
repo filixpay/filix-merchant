@@ -1,8 +1,18 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { message, Table } from "antd";
-import type { ColumnsType, TablePaginationConfig } from "antd/es/table";
+import { useState, type ChangeEvent, type ReactNode } from "react";
+import { useSnackbar } from "notistack";
+import {
+  CircularProgress,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TablePagination,
+  TableRow,
+} from "@mui/material";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-feedback";
@@ -83,6 +93,7 @@ export default function TransactionReconTable({
   const t = useTranslations("TransactionReconciliation");
   const locale = useLocale();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { enqueueSnackbar } = useSnackbar();
 
   const { tableLoading, locale: tableLocale, refreshBanner } = useDashboardTableFeedback({
     loading,
@@ -98,10 +109,10 @@ export default function TransactionReconTable({
     try {
       await navigator.clipboard.writeText(value);
       setCopiedId(value);
-      message.success(t("copy_success"));
+      enqueueSnackbar(t("copy_success"), { variant: "success" });
       window.setTimeout(() => setCopiedId((cur) => (cur === value ? null : cur)), 1500);
     } catch {
-      message.error(t("copy_failed"));
+      enqueueSnackbar(t("copy_failed"), { variant: "error" });
     }
   };
 
@@ -115,103 +126,100 @@ export default function TransactionReconTable({
     }).format(date);
   };
 
-  const columns: ColumnsType<TransactionReconItem> = [
-    {
-      title: t("columns.payment"),
-      key: "paymentId",
-      ellipsis: true,
-      render: (_: unknown, row) => (
-        <IdCell
-          value={row.paymentId}
-          copiedId={copiedId}
-          onCopy={(v) => void handleCopy(v)}
-          ariaLabel={t("copy_payment_id")}
-        />
-      ),
-    },
-    {
-      title: t("columns.order"),
-      key: "orderId",
-      ellipsis: true,
-      render: (_: unknown, row) => (
-        <IdCell
-          value={row.orderId}
-          copiedId={copiedId}
-          onCopy={(v) => void handleCopy(v)}
-          ariaLabel={t("copy_order_id")}
-        />
-      ),
-    },
-    {
-      title: t("columns.reconciliationLevel"),
-      key: "reconciliationLevel",
-      width: 120,
-      render: (_: unknown, row) => (
-        <span className={styles.levelTag}>{t("reconciliationLevelOrder")}</span>
-      ),
-    },
-    {
-      title: t("columns.channelCode"),
-      dataIndex: "channelCode",
-      key: "channelCode",
-      width: 100,
-    },
-    {
-      title: t("columns.reconciliationStatus"),
-      key: "reconciliationStatus",
-      width: 140,
-      render: (_: unknown, row) => (
-        <span className={statusBadgeClass(row.reconciliationStatus)}>
-          {t(`reconStatus.${row.reconciliationStatus}`)}
-        </span>
-      ),
-    },
-    {
-      title: t("columns.bizDate"),
-      key: "bizDate",
-      width: 120,
-      render: (_: unknown, row) => formatBizDate(row.bizDate),
-    },
-    {
-      title: t("columns.actions"),
-      key: "actions",
-      width: 72,
-      align: "center",
-      render: (_: unknown, row) =>
-        onOpenDetail ? (
-          <button
-            type="button"
-            className={styles.detailButton}
-            aria-label={t("actions.view_detail")}
-            onClick={() => onOpenDetail(row.reconciliationItemId)}
-          >
-            <ChevronRight size={16} strokeWidth={2} />
-          </button>
-        ) : null,
-    },
-  ];
-
-  const pagination: TablePaginationConfig = {
-    current: page + 1,
-    pageSize,
-    total,
-    showSizeChanger: true,
-    onChange: (nextPage, nextSize) => onPageChange(nextPage - 1, nextSize ?? pageSize),
-  };
-
   return (
     <>
       {refreshBanner}
-      <Table
+      <TableContainer
+        component={Paper}
+        elevation={0}
         className={styles.table}
-        rowKey="reconciliationItemId"
-        columns={columns}
-        dataSource={items}
-        loading={tableLoading}
-        pagination={pagination}
-        locale={tableLocale}
-        tableLayout="auto"
-      />
+        sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+      >
+        <Table size="medium">
+          <TableHead>
+            <TableRow>
+              <TableCell>{t("columns.payment")}</TableCell>
+              <TableCell>{t("columns.order")}</TableCell>
+              <TableCell sx={{ width: 120 }}>{t("columns.reconciliationLevel")}</TableCell>
+              <TableCell sx={{ width: 100 }}>{t("columns.channelCode")}</TableCell>
+              <TableCell sx={{ width: 140 }}>{t("columns.reconciliationStatus")}</TableCell>
+              <TableCell sx={{ width: 120 }}>{t("columns.bizDate")}</TableCell>
+              <TableCell align="center" sx={{ width: 72 }}>
+                {t("columns.actions")}
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {tableLoading && items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} align="center" sx={{ py: 8 }}>
+                  <CircularProgress size={32} />
+                </TableCell>
+              </TableRow>
+            ) : items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
+                  {tableLocale?.emptyText ?? t("empty")}
+                </TableCell>
+              </TableRow>
+            ) : (
+              items.map((row) => (
+                <TableRow key={row.reconciliationItemId} hover>
+                  <TableCell>
+                    <IdCell
+                      value={row.paymentId}
+                      copiedId={copiedId}
+                      onCopy={(v) => void handleCopy(v)}
+                      ariaLabel={t("copy_payment_id")}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <IdCell
+                      value={row.orderId}
+                      copiedId={copiedId}
+                      onCopy={(v) => void handleCopy(v)}
+                      ariaLabel={t("copy_order_id")}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <span className={styles.levelTag}>{t("reconciliationLevelOrder")}</span>
+                  </TableCell>
+                  <TableCell>{row.channelCode}</TableCell>
+                  <TableCell>
+                    <span className={statusBadgeClass(row.reconciliationStatus)}>
+                      {t(`reconStatus.${row.reconciliationStatus}`)}
+                    </span>
+                  </TableCell>
+                  <TableCell>{formatBizDate(row.bizDate)}</TableCell>
+                  <TableCell align="center">
+                    {onOpenDetail ? (
+                      <button
+                        type="button"
+                        className={styles.detailButton}
+                        aria-label={t("actions.view_detail")}
+                        onClick={() => onOpenDetail(row.reconciliationItemId)}
+                      >
+                        <ChevronRight size={16} strokeWidth={2} />
+                      </button>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+        <TablePagination
+          component="div"
+          count={total}
+          page={page}
+          rowsPerPage={pageSize}
+          rowsPerPageOptions={[10, 20, 50, 100]}
+          onPageChange={(_: unknown, newPage: number) => onPageChange(newPage, pageSize)}
+          onRowsPerPageChange={(e: ChangeEvent<HTMLInputElement>) =>
+            onPageChange(0, parseInt(e.target.value, 10))
+          }
+        />
+      </TableContainer>
     </>
   );
 }

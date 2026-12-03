@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Skeleton } from "antd";
+import { Skeleton } from "@mui/material";
 import { useTranslations } from "next-intl";
 import styles from "./IdentitySwitcher.module.css";
 import { BuildingStorefrontIcon, BuildingOffice2Icon, ChevronDownIcon } from "@heroicons/react/24/outline";
@@ -57,7 +57,7 @@ export default function IdentitySwitcher({
             <div className={styles.container}>
                 <div className={styles.label}>{t("current_identity")}</div>
                 <div className={styles.summarySkeleton}>
-                    <Skeleton active paragraph={{ rows: 1 }} title={false} />
+                    <Skeleton variant="rounded" height={24} />
                 </div>
             </div>
         );

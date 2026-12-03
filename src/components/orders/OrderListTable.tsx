@@ -1,11 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useMemo, useState, type ChangeEvent, type MouseEvent } from 'react';
+import { useTranslations } from 'next-intl';
 import { signIn } from 'next-auth/react';
-import { Dropdown, message, Space, Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import type { MenuProps } from 'antd';
+import { useSnackbar } from 'notistack';
+import {
+    CircularProgress,
+    ListItemIcon,
+    ListItemText,
+    Menu,
+    MenuItem,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TablePagination,
+    TableRow,
+} from '@mui/material';
 import {
     AlertCircle,
     Copy,
@@ -16,7 +30,6 @@ import {
 import { api, ApiError } from '@/lib/api';
 import type { LocationView, OrderView, SubMerchantView, TraceTimelineItem } from '@/lib/api';
 import { buildCheckoutTokenUrl } from '@/lib/checkout/checkout-url';
-import { formatWalletAmountDisplay } from '@/lib/money/asset-display';
 import PaymentModal from './PaymentModal';
 import OrderDetailsModal from './OrderDetailsModal';
 import CreateRefundModal from '../refunds/CreateRefundModal';
@@ -27,7 +40,6 @@ import StatusBadge from '@/components/layout/StatusBadge';
 import { type StatusBadgeTone } from '@/components/layout/StatusBadge';
 import OrderIdCell from './OrderIdCell';
 import {
-    formatDateTime,
     getOrderStatus,
     getRefundableAmount,
     normalizeOrderType,
@@ -78,7 +90,7 @@ export default function OrderListTable({
 }: OrderListTableProps) {
     const t = useTranslations('Orders');
     const tCommon = useTranslations('Common');
-    const locale = useLocale();
+    const { enqueueSnackbar } = useSnackbar();
 
     const handleAuthError = (err: unknown) => {
         if (err instanceof ApiError && err.status === 401 && err.code !== 'MISSING_ACCESS_TOKEN') {
@@ -105,6 +117,10 @@ export default function OrderListTable({
     const [missingOrderData, setMissingOrderData] = useState<MissingOrderData | null>(null);
     const [loadingMissing, setLoadingMissing] = useState(false);
     const [missingOrderId, setMissingOrderId] = useState('');
+    const [overflowMenuState, setOverflowMenuState] = useState<{
+        anchorEl: HTMLElement;
+        actions: OrderRowAction[];
+    } | null>(null);
 
     useEffect(() => {
         const fetchLists = async () => {
@@ -136,7 +152,7 @@ export default function OrderListTable({
         } catch (err) {
             console.error(err);
             handleAuthError(err);
-            message.error(err instanceof Error ? err.message : t("action_feedback.payment_failed"));
+            enqueueSnackbar(err instanceof Error ? err.message : t("action_feedback.payment_failed"), { variant: 'error' });
         }
     };
 
@@ -152,7 +168,7 @@ export default function OrderListTable({
         } catch (err) {
             console.error(err);
             handleAuthError(err);
-            message.error(err instanceof Error ? err.message : t("action_feedback.details_failed"));
+            enqueueSnackbar(err instanceof Error ? err.message : t("action_feedback.details_failed"), { variant: 'error' });
             setShowDetailModal(false);
         } finally {
             setLoadingDetail(false);
@@ -169,7 +185,7 @@ export default function OrderListTable({
         } catch (err) {
             console.error(err);
             handleAuthError(err);
-            message.error(err instanceof Error ? err.message : t("action_feedback.missing_failed"));
+            enqueueSnackbar(err instanceof Error ? err.message : t("action_feedback.missing_failed"), { variant: 'error' });
             setShowMissingModal(false);
         } finally {
             setLoadingMissing(false);
@@ -213,184 +229,6 @@ export default function OrderListTable({
         [subMerchants],
     );
 
-    const columns: ColumnsType<OrderView> = [
-        {
-            title: t('headers.order_id'),
-            width: 300,
-            render: (_, order) => (
-                <OrderIdCell
-                    merchantOrderId={order.merchantOrderId}
-                    tradeNo={order.tradeNo}
-                    onOpenDetails={() => handleViewDetails(order)}
-                />
-            ),
-        },
-        {
-            title: t('headers.order_type'),
-            width: 120,
-            render: (_, order) => {
-                const label = orderTypeLabel(order.orderType);
-                return label === '-' ? '-' : (
-                    <span className={styles.typeBadge}>{label}</span>
-                );
-            },
-        },
-        {
-            title: t('headers.sub_merchant_location'),
-            width: 190,
-            render: (_, order) => (
-                <>
-                    <span className={styles.merchantPrimary}>
-                        {order.subMerchantId
-                            ? subMerchantNameById.get(order.subMerchantId) || order.subMerchantId
-                            : '-'}
-                    </span>
-                    <span className={styles.merchantSecondary}>
-                        {order.locationId
-                            ? locationNameById.get(order.locationId) || order.locationId
-                            : '-'}
-                    </span>
-                </>
-            ),
-        },
-        {
-            title: t('headers.payment_channel'),
-            dataIndex: 'channelCode',
-            width: 130,
-            render: (channelCode) =>
-                channelCode ? (
-                    <span className={styles.channelBadge}>{channelCode}</span>
-                ) : (
-                    '-'
-                ),
-        },
-        {
-            title: t('headers.amount'),
-            width: 140,
-            align: 'right',
-            render: (_, order) => (
-                <AmountCell 
-                    amount={order.totalAmount?.amount ?? 0}
-                    currency={order.totalAmount?.currency ?? ''}
-                    alignRight
-                />
-            ),
-        },
-        {
-            title: t('headers.status'),
-            width: 130,
-            render: (_, order) => {
-                const status = getOrderStatus(order);
-                const label = ORDER_TRADE_STATUS_OPTIONS.includes(status as (typeof ORDER_TRADE_STATUS_OPTIONS)[number]) ? t(`trade_status.${status}` as Parameters<typeof t>[0]) : status;
-                return <StatusBadge label={label} tone={mapStatusToTone(status)} />;
-            },
-        },
-        {
-            title: t('headers.created_at'),
-            width: 160,
-            render: (_, order) => <DateTimeCell value={order.createdAt} />
-        },
-        {
-            title: tCommon('actions'),
-            key: 'actions',
-            align: 'right',
-            fixed: 'right',
-            width: 140,
-            render: (_, order) => {
-                const status = getOrderStatus(order);
-                const refundableAmount = getRefundableAmount(order);
-                const actions: OrderRowAction[] = [];
-
-                if (status === 'PENDING') {
-                    actions.push({
-                        key: 'payment',
-                        label: tCommon('initiate_payment'),
-                        icon: <CreditCard size={14} strokeWidth={2} />,
-                        onClick: () => handleInitiatePayment(order),
-                    });
-                }
-                if (status !== 'SUCCESS') {
-                    actions.push({
-                        key: 'missing',
-                        label: t('missing_deal'),
-                        icon: <AlertCircle size={14} strokeWidth={2} />,
-                        onClick: () => handleMissingOrder(order.merchantOrderId),
-                    });
-                }
-                if (status === 'SUCCESS' && refundableAmount > 0) {
-                    actions.push({
-                        key: 'refund',
-                        label: t('initiate_refund'),
-                        icon: <RotateCcw size={14} strokeWidth={2} />,
-                        onClick: () => {
-                            setRefundInitialData({
-                                tradeNo: order.tradeNo,
-                                amount: refundableAmount,
-                                currency: order.totalAmount?.currency,
-                            });
-                            setShowRefundModal(true);
-                        },
-                        danger: true,
-                    });
-                }
-                if (onCopyOrder) {
-                    actions.push({
-                        key: 'copy',
-                        label: t('copy_order'),
-                        icon: <Copy size={14} strokeWidth={2} />,
-                        onClick: () => onCopyOrder(order.merchantOrderId),
-                    });
-                }
-
-                if (actions.length === 0) {
-                    return <span className={styles.actionsEmpty}>-</span>;
-                }
-
-                const [primaryAction, ...overflowActions] = actions;
-                const overflowMenu: MenuProps = {
-                    items: overflowActions.map((action) => ({
-                        key: action.key,
-                        label: action.label,
-                        icon: action.icon,
-                        danger: action.danger,
-                    })),
-                    onClick: ({ key }) => {
-                        overflowActions.find((action) => action.key === key)?.onClick();
-                    },
-                };
-
-                return (
-                    <div className={styles.actionsCell}>
-                        <button
-                            type="button"
-                            className={[
-                                styles.actionLink,
-                                primaryAction.key === 'payment' ? styles.actionLinkPrimary : '',
-                                primaryAction.danger ? styles.actionLinkDanger : '',
-                            ]
-                                .filter(Boolean)
-                                .join(' ')}
-                            onClick={primaryAction.onClick}
-                        >
-                            {primaryAction.label}
-                        </button>
-                        {overflowActions.length > 0 ? (
-                            <Dropdown menu={overflowMenu} trigger={['click']}>
-                                <button
-                                    type="button"
-                                    className={styles.moreButton}
-                                    aria-label={tCommon('actions')}
-                                >
-                                    <MoreHorizontal size={16} strokeWidth={2} />
-                                </button>
-                            </Dropdown>
-                        ) : null}
-                    </div>
-                );
-            },
-        },
-    ];
-
     const { tableLoading, locale: tableLocale, refreshBanner } = useDashboardTableFeedback({
         loading,
         isRefreshing,
@@ -400,28 +238,270 @@ export default function OrderListTable({
         onRetry,
     });
 
+    const handleOpenOverflowMenu = (
+        event: MouseEvent<HTMLButtonElement>,
+        actions: OrderRowAction[],
+    ) => {
+        setOverflowMenuState({ anchorEl: event.currentTarget, actions });
+    };
+
+    const handleCloseOverflowMenu = () => {
+        setOverflowMenuState(null);
+    };
+
+    const renderOrderActions = (order: OrderView) => {
+        const status = getOrderStatus(order);
+        const refundableAmount = getRefundableAmount(order);
+        const actions: OrderRowAction[] = [];
+
+        if (status === 'PENDING') {
+            actions.push({
+                key: 'payment',
+                label: tCommon('initiate_payment'),
+                icon: <CreditCard size={14} strokeWidth={2} />,
+                onClick: () => handleInitiatePayment(order),
+            });
+        }
+        if (status !== 'SUCCESS') {
+            actions.push({
+                key: 'missing',
+                label: t('missing_deal'),
+                icon: <AlertCircle size={14} strokeWidth={2} />,
+                onClick: () => handleMissingOrder(order.merchantOrderId),
+            });
+        }
+        if (status === 'SUCCESS' && refundableAmount > 0) {
+            actions.push({
+                key: 'refund',
+                label: t('initiate_refund'),
+                icon: <RotateCcw size={14} strokeWidth={2} />,
+                onClick: () => {
+                    setRefundInitialData({
+                        tradeNo: order.tradeNo,
+                        amount: refundableAmount,
+                        currency: order.totalAmount?.currency,
+                    });
+                    setShowRefundModal(true);
+                },
+                danger: true,
+            });
+        }
+        if (onCopyOrder) {
+            actions.push({
+                key: 'copy',
+                label: t('copy_order'),
+                icon: <Copy size={14} strokeWidth={2} />,
+                onClick: () => onCopyOrder(order.merchantOrderId),
+            });
+        }
+
+        if (actions.length === 0) {
+            return <span className={styles.actionsEmpty}>-</span>;
+        }
+
+        const [primaryAction, ...overflowActions] = actions;
+
+        return (
+            <div className={styles.actionsCell}>
+                <button
+                    type="button"
+                    className={[
+                        styles.actionLink,
+                        primaryAction.key === 'payment' ? styles.actionLinkPrimary : '',
+                        primaryAction.danger ? styles.actionLinkDanger : '',
+                    ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    onClick={primaryAction.onClick}
+                >
+                    {primaryAction.label}
+                </button>
+                {overflowActions.length > 0 ? (
+                    <button
+                        type="button"
+                        className={styles.moreButton}
+                        aria-label={tCommon('actions')}
+                        onClick={(event) => handleOpenOverflowMenu(event, overflowActions)}
+                    >
+                        <MoreHorizontal size={16} strokeWidth={2} />
+                    </button>
+                ) : null}
+            </div>
+        );
+    };
+
+    const stickyRightCellSx = {
+        position: 'sticky' as const,
+        right: 0,
+        zIndex: 1,
+        backgroundColor: 'background.paper',
+    };
+
     return (
         <>
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Stack spacing={3} sx={{ width: '100%' }}>
                 {refreshBanner}
-                <Table<OrderView>
-                    rowKey="merchantOrderId"
-                    size="middle"
-                    columns={columns}
-                    dataSource={orders}
-                    loading={tableLoading}
-                    scroll={{ x: 1340 }}
-                    locale={tableLocale}
-                    pagination={{
-                        current: page + 1,
-                        pageSize,
-                        total,
-                        showSizeChanger: true,
-                        showTotal: (count) => tCommon('total', { count }),
-                        onChange: onPageChange,
-                    }}
-                />
-            </Space>
+                <TableContainer
+                    component={Paper}
+                    elevation={0}
+                    sx={{ borderRadius: '8px', border: '1px solid #eef2f6', overflowX: 'auto' }}
+                >
+                    <Table sx={{ minWidth: 1340 }} size="medium">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell sx={{ width: 300 }}>{t('headers.order_id')}</TableCell>
+                                <TableCell sx={{ width: 120 }}>{t('headers.order_type')}</TableCell>
+                                <TableCell sx={{ width: 190 }}>{t('headers.sub_merchant_location')}</TableCell>
+                                <TableCell sx={{ width: 130 }}>{t('headers.payment_channel')}</TableCell>
+                                <TableCell align="right" sx={{ width: 140 }}>{t('headers.amount')}</TableCell>
+                                <TableCell sx={{ width: 130 }}>{t('headers.status')}</TableCell>
+                                <TableCell sx={{ width: 160 }}>{t('headers.created_at')}</TableCell>
+                                <TableCell align="right" sx={{ ...stickyRightCellSx, zIndex: 2, width: 140 }}>
+                                    {tCommon('actions')}
+                                </TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {tableLoading && orders.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={8} align="center" sx={{ py: 8 }}>
+                                        <CircularProgress size={32} />
+                                    </TableCell>
+                                </TableRow>
+                            ) : orders.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                                        {tableLocale?.emptyText ?? t('empty')}
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                orders.map((order) => {
+                                    const typeLabel = orderTypeLabel(order.orderType);
+                                    const status = getOrderStatus(order);
+                                    const statusLabel = ORDER_TRADE_STATUS_OPTIONS.includes(
+                                        status as (typeof ORDER_TRADE_STATUS_OPTIONS)[number],
+                                    )
+                                        ? t(`trade_status.${status}` as Parameters<typeof t>[0])
+                                        : status;
+
+                                    return (
+                                        <TableRow
+                                            key={order.merchantOrderId}
+                                            hover
+                                            sx={{
+                                                '&:hover .order-actions-sticky-cell': {
+                                                    backgroundColor: '#f8fafc',
+                                                },
+                                            }}
+                                        >
+                                            <TableCell>
+                                                <OrderIdCell
+                                                    merchantOrderId={order.merchantOrderId}
+                                                    tradeNo={order.tradeNo}
+                                                    onOpenDetails={() => handleViewDetails(order)}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                {typeLabel === '-' ? (
+                                                    '-'
+                                                ) : (
+                                                    <span className={styles.typeBadge}>{typeLabel}</span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                <span className={styles.merchantPrimary}>
+                                                    {order.subMerchantId
+                                                        ? subMerchantNameById.get(order.subMerchantId) ||
+                                                          order.subMerchantId
+                                                        : '-'}
+                                                </span>
+                                                <span className={styles.merchantSecondary}>
+                                                    {order.locationId
+                                                        ? locationNameById.get(order.locationId) ||
+                                                          order.locationId
+                                                        : '-'}
+                                                </span>
+                                            </TableCell>
+                                            <TableCell>
+                                                {order.channelCode ? (
+                                                    <span className={styles.channelBadge}>
+                                                        {order.channelCode}
+                                                    </span>
+                                                ) : (
+                                                    '-'
+                                                )}
+                                            </TableCell>
+                                            <TableCell align="right">
+                                                <AmountCell
+                                                    amount={order.totalAmount?.amount ?? 0}
+                                                    currency={order.totalAmount?.currency ?? ''}
+                                                    alignRight
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <StatusBadge
+                                                    label={statusLabel}
+                                                    tone={mapStatusToTone(status)}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <DateTimeCell value={order.createdAt} />
+                                            </TableCell>
+                                            <TableCell
+                                                align="right"
+                                                className="order-actions-sticky-cell"
+                                                sx={stickyRightCellSx}
+                                            >
+                                                {renderOrderActions(order)}
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })
+                            )}
+                        </TableBody>
+                    </Table>
+                    {onPageChange ? (
+                        <TablePagination
+                            component="div"
+                            count={total}
+                            page={page}
+                            rowsPerPage={pageSize}
+                            rowsPerPageOptions={[10, 20, 50, 100]}
+                            onPageChange={(_: unknown, newPage: number) =>
+                                onPageChange(newPage + 1, pageSize)
+                            }
+                            onRowsPerPageChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                onPageChange(1, parseInt(e.target.value, 10))
+                            }
+                            labelDisplayedRows={({ count }) => tCommon('total', { count })}
+                        />
+                    ) : null}
+                </TableContainer>
+            </Stack>
+
+            <Menu
+                anchorEl={overflowMenuState?.anchorEl ?? null}
+                open={Boolean(overflowMenuState)}
+                onClose={handleCloseOverflowMenu}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+            >
+                {overflowMenuState?.actions.map((action) => (
+                    <MenuItem
+                        key={action.key}
+                        onClick={() => {
+                            handleCloseOverflowMenu();
+                            action.onClick();
+                        }}
+                        sx={action.danger ? { color: 'error.main' } : undefined}
+                    >
+                        <ListItemIcon sx={action.danger ? { color: 'error.main' } : undefined}>
+                            {action.icon}
+                        </ListItemIcon>
+                        <ListItemText>{action.label}</ListItemText>
+                    </MenuItem>
+                ))}
+            </Menu>
 
             <PaymentModal
                 isOpen={showPaymentModal}

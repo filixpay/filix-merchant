@@ -1,7 +1,19 @@
 "use client";
 
-import { Space, Table, Typography } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { type ChangeEvent } from "react";
+import {
+    CircularProgress,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TablePagination,
+    TableRow,
+    Typography,
+} from "@mui/material";
 import { useTranslations } from "next-intl";
 import type { ClientView } from "@/lib/api";
 import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-feedback";
@@ -44,51 +56,6 @@ export default function CustomerTable({
         return "neutral";
     };
 
-    const columns: ColumnsType<ClientView> = [
-        {
-            title: t("headers.code"),
-            dataIndex: "code",
-            key: "code",
-            render: (code: string) => (
-                <Typography.Text style={{ fontFamily: "var(--font-mono)" }}>
-                    {code}
-                </Typography.Text>
-            ),
-        },
-        {
-            title: t("headers.name"),
-            dataIndex: "name",
-            key: "name",
-            render: (name: string) => <Typography.Text>{name}</Typography.Text>,
-        },
-        {
-            title: t("headers.email"),
-            dataIndex: "email",
-            key: "email",
-        },
-        {
-            title: t("headers.mobile"),
-            dataIndex: "mobile",
-            key: "mobile",
-        },
-        {
-            title: t("headers.status"),
-            key: "status",
-            render: (_, customer) => (
-                <StatusBadge 
-                    label={customer.customerStatus} 
-                    tone={mapStatusToTone(customer.customerStatus)} 
-                />
-            ),
-        },
-        {
-            title: t("headers.created_at"),
-            key: "createdAt",
-            width: 160,
-            render: (_, customer) => <DateTimeCell value={customer.createdAt} />,
-        },
-    ];
-
     const { tableLoading, locale, refreshBanner } = useDashboardTableFeedback({
         loading,
         isRefreshing,
@@ -98,30 +65,88 @@ export default function CustomerTable({
         onRetry,
     });
 
+    const currentPage = page ?? 0;
+    const currentPageSize = pageSize ?? 20;
+
     return (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        <Stack spacing={3} sx={{ width: "100%" }}>
             {refreshBanner}
-            <Table
-            columns={columns}
-            dataSource={customers}
-            rowKey="id"
-            loading={tableLoading}
-            size="middle"
-            scroll={{ x: 900 }}
-            locale={locale}
-            pagination={
-                onPageChange
-                    ? {
-                          current: (page ?? 0) + 1,
-                          pageSize: pageSize ?? 20,
-                          total: total ?? 0,
-                          showSizeChanger: true,
-                          showTotal: (count) => tCommon("total", { count }),
-                          onChange: (p, ps) => onPageChange(p - 1, ps),
-                      }
-                    : false
-            }
-            />
-        </Space>
+            <TableContainer
+                component={Paper}
+                elevation={0}
+                sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+            >
+                <Table sx={{ minWidth: 900 }} size="medium">
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>{t("headers.code")}</TableCell>
+                            <TableCell>{t("headers.name")}</TableCell>
+                            <TableCell>{t("headers.email")}</TableCell>
+                            <TableCell>{t("headers.mobile")}</TableCell>
+                            <TableCell>{t("headers.status")}</TableCell>
+                            <TableCell sx={{ width: 160 }}>{t("headers.created_at")}</TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {tableLoading && customers.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
+                                    <CircularProgress size={32} />
+                                </TableCell>
+                            </TableRow>
+                        ) : customers.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
+                                    {locale?.emptyText ?? t("empty")}
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            customers.map((customer) => (
+                                <TableRow key={customer.id} hover>
+                                    <TableCell>
+                                        <Typography
+                                            variant="body2"
+                                            sx={{ fontFamily: "var(--font-mono)" }}
+                                        >
+                                            {customer.code}
+                                        </Typography>
+                                    </TableCell>
+                                    <TableCell>
+                                        <Typography variant="body2">{customer.name}</Typography>
+                                    </TableCell>
+                                    <TableCell>{customer.email}</TableCell>
+                                    <TableCell>{customer.mobile}</TableCell>
+                                    <TableCell>
+                                        <StatusBadge
+                                            label={customer.customerStatus}
+                                            tone={mapStatusToTone(customer.customerStatus)}
+                                        />
+                                    </TableCell>
+                                    <TableCell>
+                                        <DateTimeCell value={customer.createdAt} />
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+                {onPageChange ? (
+                    <TablePagination
+                        component="div"
+                        count={total ?? 0}
+                        page={currentPage}
+                        rowsPerPage={currentPageSize}
+                        rowsPerPageOptions={[10, 20, 50, 100]}
+                        onPageChange={(_: unknown, newPage: number) =>
+                            onPageChange(newPage, currentPageSize)
+                        }
+                        onRowsPerPageChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            onPageChange(0, parseInt(e.target.value, 10))
+                        }
+                        labelDisplayedRows={({ count }) => tCommon("total", { count })}
+                    />
+                ) : null}
+            </TableContainer>
+        </Stack>
     );
 }

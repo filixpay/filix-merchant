@@ -1,8 +1,21 @@
 "use client";
 
-import { Button, Space, Table, Tag, Typography } from "antd";
-import type { ColumnsType } from "antd/es/table";
-import { EyeOutlined } from "@ant-design/icons";
+import { type ChangeEvent } from "react";
+import {
+    CircularProgress,
+    IconButton,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TablePagination,
+    TableRow,
+    Typography,
+} from "@mui/material";
+import { Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { RefundView } from "@/lib/api";
 import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-feedback";
@@ -41,76 +54,20 @@ export default function RefundListTable({
     const t = useTranslations("Refunds");
     const tCommon = useTranslations("Common");
 
-    const columns: ColumnsType<RefundView> = [
-        {
-            title: t("headers.refund_id"),
-            key: "refundId",
-            render: (_, refund) => (
-                <Space direction="vertical" size={0}>
-                    <Typography.Text>{refund.refundId}</Typography.Text>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {refund.merchantRefundId}
-                    </Typography.Text>
-                </Space>
-            ),
-        },
-        {
-            title: t("headers.order_id"),
-            key: "paymentId",
-            render: (_, refund) => refund.paymentId || "-",
-        },
-        {
-            title: t("headers.amount"),
-            key: "amount",
-            align: "right",
-            width: 140,
-            render: (_, refund) => (
-                <AmountCell 
-                    amount={refund.amount ?? 0}
-                    currency={""}
-                    alignRight
-                />
-            ),
-        },
-        {
-            title: t("headers.status"),
-            key: "status",
-            width: 130,
-            render: (_, refund) => {
-                const key = refundStatusI18nKey(refund.status);
-                const label = key ? t(`status.${key}` as Parameters<typeof t>[0]) : refund.status;
-                let tone: StatusBadgeTone = "neutral";
-                switch (refund.status) {
-                    case "COMPLETED": tone = "success"; break;
-                    case "PENDING": tone = "processing"; break;
-                    case "FAILED":
-                    case "REJECTED": tone = "danger"; break;
-                    case "CANCELED": tone = "neutral"; break;
-                }
-                return <StatusBadge label={label} tone={tone} />;
-            },
-        },
-        {
-            title: t("headers.created_at"),
-            key: "createdAt",
-            width: 160,
-            render: (_, refund) => <DateTimeCell value={refund.createdAt} />,
-        },
-        {
-            title: tCommon("actions"),
-            key: "actions",
-            align: "right",
-            width: 80,
-            render: (_, refund) => (
-                <Button
-                    size="small"
-                    icon={<EyeOutlined />}
-                    title={t("details.view")}
-                    onClick={() => onViewDetails?.(refund.merchantRefundId)}
-                />
-            ),
-        },
-    ];
+    const mapStatusToTone = (status: RefundView["status"]): StatusBadgeTone => {
+        switch (status) {
+            case "COMPLETED":
+                return "success";
+            case "PENDING":
+                return "processing";
+            case "FAILED":
+            case "REJECTED":
+                return "danger";
+            case "CANCELED":
+            default:
+                return "neutral";
+        }
+    };
 
     const { tableLoading, locale, refreshBanner } = useDashboardTableFeedback({
         loading,
@@ -121,30 +78,122 @@ export default function RefundListTable({
         onRetry,
     });
 
+    const currentPage = page ?? 0;
+    const currentPageSize = pageSize ?? 20;
+
     return (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        <Stack spacing={3} sx={{ width: "100%" }}>
             {refreshBanner}
-            <Table
-                columns={columns}
-                dataSource={refunds}
-                rowKey={(row) => row.refundId || row.merchantRefundId}
-                loading={tableLoading}
-                size="middle"
-                scroll={{ x: 900 }}
-                locale={locale}
-                pagination={
-                    onPageChange
-                        ? {
-                              current: (page ?? 0) + 1,
-                              pageSize: pageSize ?? 20,
-                              total: total ?? 0,
-                              showSizeChanger: true,
-                              showTotal: (count) => tCommon("total", { count }),
-                              onChange: (p, ps) => onPageChange(p - 1, ps),
-                          }
-                        : false
-                }
-            />
-        </Space>
+            <TableContainer
+                component={Paper}
+                elevation={0}
+                sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+            >
+                <Table sx={{ minWidth: 900 }} size="medium">
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>{t("headers.refund_id")}</TableCell>
+                            <TableCell>{t("headers.order_id")}</TableCell>
+                            <TableCell align="right" sx={{ width: 140 }}>
+                                {t("headers.amount")}
+                            </TableCell>
+                            <TableCell sx={{ width: 130 }}>{t("headers.status")}</TableCell>
+                            <TableCell sx={{ width: 160 }}>{t("headers.created_at")}</TableCell>
+                            <TableCell align="right" sx={{ width: 80 }}>
+                                {tCommon("actions")}
+                            </TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {tableLoading && refunds.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
+                                    <CircularProgress size={32} />
+                                </TableCell>
+                            </TableRow>
+                        ) : refunds.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
+                                    {locale?.emptyText ?? t("empty")}
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            refunds.map((refund) => {
+                                const key = refundStatusI18nKey(refund.status);
+                                const label = key
+                                    ? t(`status.${key}` as Parameters<typeof t>[0])
+                                    : refund.status;
+
+                                return (
+                                    <TableRow
+                                        key={refund.refundId || refund.merchantRefundId}
+                                        hover
+                                    >
+                                        <TableCell>
+                                            <Stack spacing={0}>
+                                                <Typography variant="body2">
+                                                    {refund.refundId}
+                                                </Typography>
+                                                <Typography
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                >
+                                                    {refund.merchantRefundId}
+                                                </Typography>
+                                            </Stack>
+                                        </TableCell>
+                                        <TableCell>{refund.paymentId || "-"}</TableCell>
+                                        <TableCell align="right">
+                                            <AmountCell
+                                                amount={refund.amount ?? 0}
+                                                currency=""
+                                                alignRight
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <StatusBadge
+                                                label={label}
+                                                tone={mapStatusToTone(refund.status)}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <DateTimeCell value={refund.createdAt} />
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            <IconButton
+                                                size="small"
+                                                title={t("details.view")}
+                                                aria-label={t("details.view")}
+                                                onClick={() =>
+                                                    onViewDetails?.(refund.merchantRefundId)
+                                                }
+                                            >
+                                                <Eye size={16} strokeWidth={2} />
+                                            </IconButton>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })
+                        )}
+                    </TableBody>
+                </Table>
+                {onPageChange ? (
+                    <TablePagination
+                        component="div"
+                        count={total ?? 0}
+                        page={currentPage}
+                        rowsPerPage={currentPageSize}
+                        rowsPerPageOptions={[10, 20, 50, 100]}
+                        onPageChange={(_: unknown, newPage: number) =>
+                            onPageChange(newPage, currentPageSize)
+                        }
+                        onRowsPerPageChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            onPageChange(0, parseInt(e.target.value, 10))
+                        }
+                        labelDisplayedRows={({ count }) => tCommon("total", { count })}
+                    />
+                ) : null}
+            </TableContainer>
+        </Stack>
     );
 }

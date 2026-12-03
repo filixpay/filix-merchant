@@ -4510,7 +4510,8 @@
     "download": "Baixar",
     "back": "Voltar",
     "view": "Ver",
-    "total": "Total"
+    "total": "Total",
+    "rows_per_page": "Linhas por página"
   },
   "CreditLimit": {
     "title": "Gestão de limite de crédito",

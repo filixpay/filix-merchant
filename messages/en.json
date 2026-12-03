@@ -4532,7 +4532,8 @@
     "download": "Download",
     "back": "Back",
     "view": "View",
-    "total": "Total"
+    "total": "Total",
+    "rows_per_page": "Rows per page"
   },
   "CreditLimit": {
     "title": "Credit Limit Management",

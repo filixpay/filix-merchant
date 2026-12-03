@@ -1,8 +1,25 @@
 "use client";
 
-import { Alert, Button, Popconfirm, Space, Table, Tag, Typography } from "antd";
-import type { ColumnsType } from "antd/es/table";
-import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import { useState, type ChangeEvent } from "react";
+import {
+    Alert,
+    Box,
+    Button,
+    Chip,
+    CircularProgress,
+    IconButton,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TablePagination,
+    TableRow,
+    Typography,
+} from "@mui/material";
+import { Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { CheckoutView } from "@/lib/api";
 import { resolveCheckoutTitle } from "./checkout-model";
@@ -11,6 +28,7 @@ import { resolveDashboardTableState } from "@/lib/dashboard/table-state";
 import DashboardTableError from "../layout/DashboardTableError";
 import DashboardTableEmpty from "../layout/DashboardTableEmpty";
 import StatusBadge, { type StatusBadgeTone } from "@/components/layout/StatusBadge";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface CheckoutTableProps {
     checkouts: CheckoutView[];
@@ -47,6 +65,7 @@ export default function CheckoutTable({
 }: CheckoutTableProps) {
     const t = useTranslations("Checkouts");
     const tCommon = useTranslations("Common");
+    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
     const mapStatusToTone = (status: string): StatusBadgeTone => {
         const s = (status || "").toUpperCase();
@@ -55,124 +74,172 @@ export default function CheckoutTable({
         return "neutral";
     };
 
-    const columns: ColumnsType<CheckoutView> = [
-        {
-            title: t("headers.name"),
-            key: "name",
-            render: (_, record) => (
-                <Space>
-                    {record.color && (
-                        <span
-                            style={{
-                                width: 12,
-                                height: 12,
-                                borderRadius: "50%",
-                                backgroundColor: record.color,
-                                display: "inline-block",
-                            }}
-                        />
-                    )}
-                    <Typography.Text>
-                        {resolveCheckoutTitle(record, locale)}
-                    </Typography.Text>
-                </Space>
-            ),
-        },
-        {
-            title: t("headers.code"),
-            dataIndex: "checkoutCode",
-            key: "checkoutCode",
-            render: (code: string) => <TradeNoText value={code} ellipsis />,
-        },
-        {
-            title: "Configs",
-            key: "configs",
-            render: (_, record) => (
-                <Tag>{record.configs?.length || 0} items</Tag>
-            ),
-        },
-        {
-            title: t("headers.status"),
-            key: "status",
-            render: (_, record) => (
-                <div onClick={() => onToggleStatus?.(record)} style={{ cursor: "pointer", display: "inline-block" }}>
-                    <StatusBadge 
-                        label={record.checkoutStatus} 
-                        tone={mapStatusToTone(record.checkoutStatus)} 
-                    />
-                </div>
-            ),
-        },
-        {
-            title: tCommon("actions"),
-            key: "actions",
-            align: "right",
-            width: 100,
-            render: (_, record) => (
-                <Space>
-                    <Button size="small" icon={<EditOutlined />} onClick={() => onEdit?.(record)} />
-                    <Popconfirm
-                        title={t("delete_confirm")}
-                        onConfirm={() => onDelete?.(record.id)}
-                        okText={tCommon("submit")}
-                        cancelText={tCommon("cancel")}
-                    >
-                        <Button size="small" danger icon={<DeleteOutlined />} />
-                    </Popconfirm>
-                </Space>
-            ),
-        },
-    ];
-
     const tableState = resolveDashboardTableState({
         loading,
         error: error ?? null,
         rowCount: checkouts.length,
     });
 
-    return (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
-            {tableState === "refresh-error" ? (
-                <Alert
-                    type="warning"
-                    showIcon
-                    message={tCommon("error")}
-                    action={onRetry ? <Button size="small" onClick={onRetry}>{tCommon("refresh")}</Button> : null}
-                />
-            ) : null}
+    const isLoading = loading || isRefreshing;
 
-            <Table
-                columns={columns}
-                dataSource={checkouts}
-                rowKey="id"
-                loading={loading || isRefreshing}
-                size="middle"
-                scroll={{ x: 800 }}
-                pagination={
-                    onPageChange
-                        ? {
-                              current: page + 1,
-                              pageSize,
-                              total,
-                              showSizeChanger: true,
-                              showTotal: (count) => tCommon("total", { count }),
-                              onChange: (nextPage, nextPageSize) =>
-                                  onPageChange(nextPage - 1, nextPageSize),
-                          }
-                        : false
-                }
-                locale={{
-                    emptyText:
-                        tableState === "error" ? (
-                            <DashboardTableError
-                                description={emptyText || tCommon("error")}
-                                onRetry={onRetry}
-                            />
-                        ) : (
-                            <DashboardTableEmpty description={emptyText || t("empty")} />
-                        ),
+    return (
+        <>
+            <Stack spacing={3} sx={{ width: "100%" }}>
+                {tableState === "refresh-error" ? (
+                    <Alert
+                        severity="warning"
+                        action={
+                            onRetry ? (
+                                <Button size="small" color="inherit" onClick={onRetry}>
+                                    {tCommon("refresh")}
+                                </Button>
+                            ) : undefined
+                        }
+                    >
+                        {tCommon("error")}
+                    </Alert>
+                ) : null}
+
+                <TableContainer
+                    component={Paper}
+                    elevation={0}
+                    sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+                >
+                    <Table sx={{ minWidth: 800 }} size="medium">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>{t("headers.name")}</TableCell>
+                                <TableCell>{t("headers.code")}</TableCell>
+                                <TableCell>Configs</TableCell>
+                                <TableCell>{t("headers.status")}</TableCell>
+                                <TableCell align="right" sx={{ width: 100 }}>
+                                    {tCommon("actions")}
+                                </TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {isLoading && checkouts.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} align="center" sx={{ py: 8 }}>
+                                        <CircularProgress size={32} />
+                                    </TableCell>
+                                </TableRow>
+                            ) : checkouts.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
+                                        {tableState === "error" ? (
+                                            <DashboardTableError
+                                                description={emptyText || tCommon("error")}
+                                                onRetry={onRetry}
+                                            />
+                                        ) : (
+                                            <DashboardTableEmpty
+                                                description={emptyText || t("empty")}
+                                            />
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                checkouts.map((record) => (
+                                    <TableRow key={record.id} hover>
+                                        <TableCell>
+                                            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                                                {record.color && (
+                                                    <Box
+                                                        component="span"
+                                                        sx={{
+                                                            width: 12,
+                                                            height: 12,
+                                                            borderRadius: "50%",
+                                                            backgroundColor: record.color,
+                                                            display: "inline-block",
+                                                            flexShrink: 0,
+                                                        }}
+                                                    />
+                                                )}
+                                                <Typography variant="body2">
+                                                    {resolveCheckoutTitle(record, locale)}
+                                                </Typography>
+                                            </Stack>
+                                        </TableCell>
+                                        <TableCell>
+                                            <TradeNoText value={record.checkoutCode} ellipsis />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                size="small"
+                                                label={`${record.configs?.length || 0} items`}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Box
+                                                onClick={() => onToggleStatus?.(record)}
+                                                sx={{ cursor: "pointer", display: "inline-block" }}
+                                            >
+                                                <StatusBadge
+                                                    label={record.checkoutStatus}
+                                                    tone={mapStatusToTone(record.checkoutStatus)}
+                                                />
+                                            </Box>
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+                                                <IconButton
+                                                    size="small"
+                                                    aria-label={tCommon("edit")}
+                                                    onClick={() => onEdit?.(record)}
+                                                >
+                                                    <Pencil size={15} strokeWidth={2} />
+                                                </IconButton>
+                                                <IconButton
+                                                    size="small"
+                                                    color="error"
+                                                    aria-label={tCommon("delete")}
+                                                    onClick={() => setDeleteTargetId(record.id)}
+                                                >
+                                                    <Trash2 size={15} strokeWidth={2} />
+                                                </IconButton>
+                                            </Stack>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
+                    {onPageChange ? (
+                        <TablePagination
+                            component="div"
+                            count={total}
+                            page={page}
+                            rowsPerPage={pageSize}
+                            rowsPerPageOptions={[10, 20, 50, 100]}
+                            onPageChange={(_: unknown, newPage: number) =>
+                                onPageChange(newPage, pageSize)
+                            }
+                            onRowsPerPageChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                onPageChange(0, parseInt(e.target.value, 10))
+                            }
+                            labelDisplayedRows={({ count }) => tCommon("total", { count })}
+                        />
+                    ) : null}
+                </TableContainer>
+            </Stack>
+
+            <ConfirmDialog
+                open={deleteTargetId !== null}
+                title={t("delete_confirm")}
+                content=""
+                confirmText={tCommon("submit")}
+                cancelText={tCommon("cancel")}
+                confirmColor="error"
+                onClose={() => setDeleteTargetId(null)}
+                onConfirm={() => {
+                    if (deleteTargetId !== null) {
+                        onDelete?.(deleteTargetId);
+                    }
+                    setDeleteTargetId(null);
                 }}
             />
-        </Space>
+        </>
     );
 }

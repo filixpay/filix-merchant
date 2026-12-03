@@ -1,9 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Table, message } from "antd";
+import { useSnackbar } from "notistack";
+import {
+  Button,
+  CircularProgress,
+  IconButton,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+} from "@mui/material";
 import { Check, Copy, Edit3, Plus, Wallet } from "lucide-react";
-import type { ColumnsType } from "antd/es/table";
 import { useTranslations } from "next-intl";
 import type { CryptoDepositWalletView } from "@/lib/api";
 import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-feedback";
@@ -37,15 +48,16 @@ function chainBadgeClass(chainCode: string): string {
 function AddressCell({ address }: { address: string }) {
   const t = useTranslations("CryptoDepositWallets");
   const [copied, setCopied] = useState(false);
+  const { enqueueSnackbar } = useSnackbar();
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(address);
       setCopied(true);
-      message.success(t("copied"));
+      enqueueSnackbar(t("copied"), { variant: "success" });
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      message.error(t("copy_failed"));
+      enqueueSnackbar(t("copy_failed"), { variant: "error" });
     }
   };
 
@@ -79,109 +91,6 @@ export default function DepositWalletTable({
   const t = useTranslations("CryptoDepositWallets");
   const tCommon = useTranslations("Common");
 
-  const columns: ColumnsType<CryptoDepositWalletView> = [
-    {
-      title: t("headers.network"),
-      key: "network",
-      width: 160,
-      render: (_, record) => (
-        <div className={styles.chainCell}>
-          <span className={`${styles.chainBadge} ${chainBadgeClass(record.chainCode)}`}>
-            {getChainBadgeShort(record.chainCode)}
-          </span>
-          <div>
-            <span className={styles.chainName}>{record.chainCode}</span>
-            <span className={styles.chainProtocol}>
-              {getChainProtocolLabel(record.chainCode, record.network)}
-            </span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: t("headers.asset"),
-      dataIndex: "assetCode",
-      key: "asset",
-      width: 100,
-      render: (assetCode: string) => <span className={styles.assetText}>{assetCode}</span>,
-    },
-    {
-      title: t("headers.address"),
-      dataIndex: "depositAddress",
-      key: "depositAddress",
-      render: (address: string) => <AddressCell address={address} />,
-    },
-    {
-      title: t("headers.label"),
-      dataIndex: "label",
-      key: "label",
-      width: 140,
-      render: (label) => label || "—",
-    },
-    {
-      title: t("headers.status"),
-      dataIndex: "status",
-      key: "status",
-      width: 110,
-      render: (status: string, record) => {
-        const active = status === "ACTIVE";
-        return (
-          <span
-            className={[
-              styles.statusPill,
-              active ? styles.statusActive : styles.statusInactive,
-              canManage ? styles.statusClickable : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            onClick={canManage ? () => onToggleStatus?.(record) : undefined}
-            role={canManage ? "button" : undefined}
-            tabIndex={canManage ? 0 : undefined}
-            onKeyDown={
-              canManage
-                ? (event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onToggleStatus?.(record);
-                    }
-                  }
-                : undefined
-            }
-          >
-            <span className={styles.statusDot} />
-            {active ? t("status.active") : t("status.inactive")}
-          </span>
-        );
-      },
-    },
-    {
-      title: t("headers.updated_at"),
-      dataIndex: "updatedAt",
-      key: "updatedAt",
-      width: 170,
-      render: (value) => <span className={styles.timeText}>{formatDepositWalletDateTime(value)}</span>,
-    },
-    ...(canManage
-      ? [
-          {
-            title: tCommon("actions"),
-            key: "actions",
-            align: "right" as const,
-            width: 72,
-            render: (_: unknown, record: CryptoDepositWalletView) => (
-              <Button
-                type="text"
-                size="small"
-                icon={<Edit3 size={15} />}
-                onClick={() => onEdit?.(record)}
-                title={tCommon("edit")}
-              />
-            ),
-          },
-        ]
-      : []),
-  ];
-
   const { tableLoading, locale, refreshBanner } = useDashboardTableFeedback({
     loading,
     isRefreshing,
@@ -192,6 +101,7 @@ export default function DepositWalletTable({
   });
 
   const showGuidedEmpty = !loading && !error && wallets.length === 0;
+  const colSpan = canManage ? 7 : 6;
 
   return (
     <div className={styles.panel}>
@@ -206,24 +116,128 @@ export default function DepositWalletTable({
           <p className={styles.emptyDesc}>{t("empty_desc")}</p>
           {canManage && onCreate ? (
             <div className={styles.emptyCta}>
-              <Button type="primary" ghost icon={<Plus size={14} />} onClick={onCreate}>
+              <Button
+                variant="outlined"
+                startIcon={<Plus size={14} />}
+                onClick={onCreate}
+              >
                 {t("empty_cta")}
               </Button>
             </div>
           ) : null}
         </div>
       ) : (
-        <Table
+        <TableContainer
+          component={Paper}
+          elevation={0}
           className={styles.table}
-          columns={columns}
-          dataSource={wallets}
-          rowKey="id"
-          loading={tableLoading}
-          size="middle"
-          scroll={{ x: 980 }}
-          locale={locale}
-          pagination={false}
-        />
+          sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+        >
+          <Table sx={{ minWidth: 980 }} size="medium">
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ width: 160 }}>{t("headers.network")}</TableCell>
+                <TableCell sx={{ width: 100 }}>{t("headers.asset")}</TableCell>
+                <TableCell>{t("headers.address")}</TableCell>
+                <TableCell sx={{ width: 140 }}>{t("headers.label")}</TableCell>
+                <TableCell sx={{ width: 110 }}>{t("headers.status")}</TableCell>
+                <TableCell sx={{ width: 170 }}>{t("headers.updated_at")}</TableCell>
+                {canManage ? (
+                  <TableCell align="right" sx={{ width: 72 }}>
+                    {tCommon("actions")}
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {tableLoading && wallets.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={colSpan} align="center" sx={{ py: 8 }}>
+                    <CircularProgress size={32} />
+                  </TableCell>
+                </TableRow>
+              ) : wallets.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={colSpan} align="center" sx={{ py: 6 }}>
+                    {locale?.emptyText ?? t("empty")}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                wallets.map((record) => {
+                  const active = record.status === "ACTIVE";
+                  return (
+                    <TableRow key={record.id} hover>
+                      <TableCell>
+                        <div className={styles.chainCell}>
+                          <span className={`${styles.chainBadge} ${chainBadgeClass(record.chainCode)}`}>
+                            {getChainBadgeShort(record.chainCode)}
+                          </span>
+                          <div>
+                            <span className={styles.chainName}>{record.chainCode}</span>
+                            <span className={styles.chainProtocol}>
+                              {getChainProtocolLabel(record.chainCode, record.network)}
+                            </span>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className={styles.assetText}>{record.assetCode}</span>
+                      </TableCell>
+                      <TableCell>
+                        <AddressCell address={record.depositAddress} />
+                      </TableCell>
+                      <TableCell>{record.label || "—"}</TableCell>
+                      <TableCell>
+                        <span
+                          className={[
+                            styles.statusPill,
+                            active ? styles.statusActive : styles.statusInactive,
+                            canManage ? styles.statusClickable : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                          onClick={canManage ? () => onToggleStatus?.(record) : undefined}
+                          role={canManage ? "button" : undefined}
+                          tabIndex={canManage ? 0 : undefined}
+                          onKeyDown={
+                            canManage
+                              ? (event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    onToggleStatus?.(record);
+                                  }
+                                }
+                              : undefined
+                          }
+                        >
+                          <span className={styles.statusDot} />
+                          {active ? t("status.active") : t("status.inactive")}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={styles.timeText}>
+                          {formatDepositWalletDateTime(record.updatedAt)}
+                        </span>
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell align="right">
+                          <IconButton
+                            size="small"
+                            title={tCommon("edit")}
+                            aria-label={tCommon("edit")}
+                            onClick={() => onEdit?.(record)}
+                          >
+                            <Edit3 size={15} />
+                          </IconButton>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
     </div>
   );

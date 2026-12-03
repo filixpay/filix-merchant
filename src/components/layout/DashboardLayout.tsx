@@ -17,7 +17,6 @@ import {
     getDefaultOpenKeys,
     getSelectedMenuKey,
     splitDashboardMenuForSider,
-    toAntdMenuItems,
 } from "./dashboard-menu";
 import { getRouteDashboardContentMode, resolveDashboardContentMode } from "./dashboard-content-mode";
 import {

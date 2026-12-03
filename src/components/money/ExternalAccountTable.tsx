@@ -1,12 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Button, Dropdown, Modal, Table, message } from "antd";
-import type { MenuProps } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { useState, type MouseEvent } from "react";
+import { useSnackbar } from "notistack";
+import {
+  CircularProgress,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+} from "@mui/material";
 import { Ban, Building2, Check, Copy, MoreHorizontal } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ExternalAccountView } from "@/lib/api";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import styles from "./ExternalAccountTable.module.css";
 
 export interface ExternalAccountTableProps {
@@ -51,16 +65,17 @@ function AccountNumberCell({ account }: { account: ExternalAccountView }) {
   const t = useTranslations("MoneyExternalAccounts");
   const label = maskLabel(account);
   const [copied, setCopied] = useState(false);
+  const { enqueueSnackbar } = useSnackbar();
 
   const handleCopy = async () => {
     if (label === "—") return;
     try {
       await navigator.clipboard.writeText(label);
       setCopied(true);
-      message.success(t("copy_success"));
+      enqueueSnackbar(t("copy_success"), { variant: "success" });
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      message.error(t("copy_failed"));
+      enqueueSnackbar(t("copy_failed"), { variant: "error" });
     }
   };
 
@@ -112,155 +127,192 @@ export default function ExternalAccountTable({
   onDisable,
 }: ExternalAccountTableProps) {
   const t = useTranslations("MoneyExternalAccounts");
+  const { enqueueSnackbar } = useSnackbar();
+  const [menuState, setMenuState] = useState<{
+    anchorEl: HTMLElement;
+    account: ExternalAccountView;
+  } | null>(null);
+  const [disableTarget, setDisableTarget] = useState<ExternalAccountView | null>(null);
+  const [disabling, setDisabling] = useState(false);
 
-  const columns: ColumnsType<ExternalAccountView> = useMemo(
-    () => [
-      {
-        title: t("columns.type"),
-        dataIndex: "type",
-        key: "type",
-        width: 100,
-        render: (type: string) => (
-          <span className={styles.currencyChip}>
-            {type === "CRYPTO" ? t("type_crypto") : t("type_bank")}
-          </span>
-        ),
-      },
-      {
-        title: t("columns.account"),
-        key: "account",
-        width: 180,
-        render: (_, row) => <AccountNumberCell account={row} />,
-      },
-      {
-        title: t("columns.holder"),
-        key: "holder",
-        render: (_, row) =>
-          isCrypto(row) ? (
-            <span className={styles.holderText}>
-              {(row.network || "").trim().toUpperCase() || "—"}
-              {row.memoTagPresent ? ` · ${t("memo_present")}` : ""}
-            </span>
-          ) : (
-            <span className={styles.holderText}>{row.accountHolderName?.trim() || "—"}</span>
-          ),
-      },
-      {
-        title: t("columns.bank"),
-        key: "bank",
-        render: (_, row) =>
-          isCrypto(row) ? (
-            <span className={styles.bankName}>—</span>
-          ) : (
-            <div className={styles.bankCell}>
-              <div className={styles.bankIcon}>
-                <Building2 size={14} />
-              </div>
-              <span className={styles.bankName}>{row.bankName?.trim() || "—"}</span>
-            </div>
-          ),
-      },
-      {
-        title: t("columns.currency"),
-        key: "currency",
-        width: 90,
-        render: (_, row) =>
-          isCrypto(row) ? (
-            <span className={styles.currencyChip}>—</span>
-          ) : (
-            <span className={styles.currencyChip}>
-              {(row.currency || "").trim().toUpperCase() || "—"}
-            </span>
-          ),
-      },
-      {
-        title: t("columns.country"),
-        key: "country",
-        width: 160,
-        render: (_, row) =>
-          isCrypto(row) ? <span>—</span> : <CountryCell country={row.country ?? ""} />,
-      },
-      {
-        title: t("columns.status"),
-        dataIndex: "status",
-        key: "status",
-        width: 120,
-        render: (status: string) => {
-          const active = status === "ACTIVE";
-          return (
-            <span
-              className={`${styles.statusPill} ${active ? styles.statusActive : styles.statusInactive}`}
-            >
-              <span className={styles.statusDot} />
-              {active ? t("status_active") : t("status_disabled")}
-            </span>
-          );
-        },
-      },
-      {
-        title: t("columns.actions"),
-        key: "actions",
-        width: 72,
-        align: "right",
-        render: (_, row) => {
-          if (row.status !== "ACTIVE") {
-            return <span className={styles.actionsEmpty}>—</span>;
-          }
+  const handleOpenMenu = (
+    event: MouseEvent<HTMLButtonElement>,
+    account: ExternalAccountView,
+  ) => {
+    setMenuState({ anchorEl: event.currentTarget, account });
+  };
 
-          const items: MenuProps["items"] = [
-            {
-              key: "disable",
-              danger: true,
-              icon: <Ban size={14} />,
-              label: t("disable"),
-              onClick: () => {
-                Modal.confirm({
-                  title: t("disable_confirm"),
-                  content: t("disable_confirm_desc"),
-                  okText: t("disable"),
-                  cancelText: t("create.cancel"),
-                  okButtonProps: { danger: true },
-                  centered: true,
-                  onOk: async () => {
-                    try {
-                      await onDisable(row.id);
-                      message.success(t("disable_success"));
-                    } catch {
-                      message.error(t("disable_failed"));
-                      return Promise.reject();
-                    }
-                  },
-                });
-              },
-            },
-          ];
+  const handleCloseMenu = () => {
+    setMenuState(null);
+  };
 
-          return (
-            <Dropdown menu={{ items }} trigger={["click"]} placement="bottomRight">
-              <Button
-                type="text"
-                size="small"
-                className={styles.moreBtn}
-                icon={<MoreHorizontal size={16} />}
-                aria-label={t("columns.actions")}
-              />
-            </Dropdown>
-          );
-        },
-      },
-    ],
-    [onDisable, t],
-  );
+  const handleConfirmDisable = async () => {
+    if (!disableTarget) return;
+    setDisabling(true);
+    try {
+      await onDisable(disableTarget.id);
+      enqueueSnackbar(t("disable_success"), { variant: "success" });
+      setDisableTarget(null);
+    } catch {
+      enqueueSnackbar(t("disable_failed"), { variant: "error" });
+    } finally {
+      setDisabling(false);
+    }
+  };
 
   return (
     <div className={styles.panel}>
-      <Table
+      <TableContainer
+        component={Paper}
+        elevation={0}
         className={styles.table}
-        rowKey="id"
-        loading={loading}
-        columns={columns}
-        dataSource={accounts}
-        pagination={false}
+        sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+      >
+        <Table size="medium">
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ width: 100 }}>{t("columns.type")}</TableCell>
+              <TableCell sx={{ width: 180 }}>{t("columns.account")}</TableCell>
+              <TableCell>{t("columns.holder")}</TableCell>
+              <TableCell>{t("columns.bank")}</TableCell>
+              <TableCell sx={{ width: 90 }}>{t("columns.currency")}</TableCell>
+              <TableCell sx={{ width: 160 }}>{t("columns.country")}</TableCell>
+              <TableCell sx={{ width: 120 }}>{t("columns.status")}</TableCell>
+              <TableCell align="right" sx={{ width: 72 }}>
+                {t("columns.actions")}
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {loading && accounts.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} align="center" sx={{ py: 8 }}>
+                  <CircularProgress size={32} />
+                </TableCell>
+              </TableRow>
+            ) : accounts.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                  —
+                </TableCell>
+              </TableRow>
+            ) : (
+              accounts.map((row) => {
+                const active = row.status === "ACTIVE";
+                const crypto = isCrypto(row);
+                return (
+                  <TableRow key={row.id} hover>
+                    <TableCell>
+                      <span className={styles.currencyChip}>
+                        {row.type === "CRYPTO" ? t("type_crypto") : t("type_bank")}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <AccountNumberCell account={row} />
+                    </TableCell>
+                    <TableCell>
+                      {crypto ? (
+                        <span className={styles.holderText}>
+                          {(row.network || "").trim().toUpperCase() || "—"}
+                          {row.memoTagPresent ? ` · ${t("memo_present")}` : ""}
+                        </span>
+                      ) : (
+                        <span className={styles.holderText}>
+                          {row.accountHolderName?.trim() || "—"}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {crypto ? (
+                        <span className={styles.bankName}>—</span>
+                      ) : (
+                        <div className={styles.bankCell}>
+                          <div className={styles.bankIcon}>
+                            <Building2 size={14} />
+                          </div>
+                          <span className={styles.bankName}>{row.bankName?.trim() || "—"}</span>
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {crypto ? (
+                        <span className={styles.currencyChip}>—</span>
+                      ) : (
+                        <span className={styles.currencyChip}>
+                          {(row.currency || "").trim().toUpperCase() || "—"}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {crypto ? <span>—</span> : <CountryCell country={row.country ?? ""} />}
+                    </TableCell>
+                    <TableCell>
+                      <span
+                        className={`${styles.statusPill} ${active ? styles.statusActive : styles.statusInactive}`}
+                      >
+                        <span className={styles.statusDot} />
+                        {active ? t("status_active") : t("status_disabled")}
+                      </span>
+                    </TableCell>
+                    <TableCell align="right">
+                      {row.status !== "ACTIVE" ? (
+                        <span className={styles.actionsEmpty}>—</span>
+                      ) : (
+                        <IconButton
+                          size="small"
+                          className={styles.moreBtn}
+                          aria-label={t("columns.actions")}
+                          onClick={(event) => handleOpenMenu(event, row)}
+                        >
+                          <MoreHorizontal size={16} />
+                        </IconButton>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
+
+      <Menu
+        anchorEl={menuState?.anchorEl ?? null}
+        open={Boolean(menuState)}
+        onClose={handleCloseMenu}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+      >
+        <MenuItem
+          onClick={() => {
+            if (menuState) {
+              setDisableTarget(menuState.account);
+            }
+            handleCloseMenu();
+          }}
+          sx={{ color: "error.main" }}
+        >
+          <ListItemIcon sx={{ color: "error.main" }}>
+            <Ban size={14} />
+          </ListItemIcon>
+          <ListItemText>{t("disable")}</ListItemText>
+        </MenuItem>
+      </Menu>
+
+      <ConfirmDialog
+        open={Boolean(disableTarget)}
+        title={t("disable_confirm")}
+        content={t("disable_confirm_desc")}
+        confirmText={t("disable")}
+        cancelText={t("create.cancel")}
+        confirmColor="error"
+        loading={disabling}
+        onClose={() => {
+          if (!disabling) {
+            setDisableTarget(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmDisable()}
       />
     </div>
   );

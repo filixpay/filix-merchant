@@ -4510,7 +4510,8 @@
     "download": "Télécharger",
     "back": "Retour",
     "view": "Voir",
-    "total": "Total"
+    "total": "Total",
+    "rows_per_page": "Lignes par page"
   },
   "CreditLimit": {
     "title": "Gestion des plafonds de crédit",

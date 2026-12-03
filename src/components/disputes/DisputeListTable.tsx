@@ -1,11 +1,24 @@
 "use client";
 
-import type { Key } from "react";
+import { type ChangeEvent } from "react";
 import Link from "next/link";
-import { Button, Space, Table, Tag, Typography } from "antd";
-import type { ColumnsType, TablePaginationConfig } from "antd/es/table";
-import type { FilterValue, SorterResult } from "antd/es/table/interface";
-import { EyeOutlined } from "@ant-design/icons";
+import {
+    Button,
+    Chip,
+    CircularProgress,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TablePagination,
+    TableRow,
+    TableSortLabel,
+    Typography,
+} from "@mui/material";
+import { Eye } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { DisputeListItem } from "@/lib/api";
 import MerchantOrderLink from "@/components/orders/MerchantOrderLink";
@@ -13,12 +26,12 @@ import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-f
 import {
     type DisputeListQuery,
     type DisputeSortField,
-    toTableSortOrder,
 } from "./dispute-list-model";
 import {
     formatDisputeAmount,
     getPriorityColor,
     getStatusColor,
+    toMuiChipColor,
 } from "./dispute-model";
 import { localizeDisputeReason } from "./dispute-labels";
 import ResponseDueDisplay from "./ResponseDueDisplay";
@@ -34,32 +47,6 @@ interface DisputeListTableProps {
     total: number;
     query: DisputeListQuery;
     onQueryChange: (next: DisputeListQuery) => void;
-}
-
-function normalizeSortKey(key: Key | readonly Key[] | undefined): string | undefined {
-    if (key == null) {
-        return undefined;
-    }
-    const value = Array.isArray(key) ? key[0] : key;
-    if (typeof value === "bigint") {
-        return value.toString();
-    }
-    return value == null ? undefined : String(value);
-}
-
-function resolveSortField(field: string | undefined): DisputeSortField | null {
-    if (
-        field === "createdAt"
-        || field === "caseNumber"
-        || field === "merchantOrderId"
-        || field === "channelCode"
-        || field === "amount"
-        || field === "responseDueAt"
-        || field === "status"
-    ) {
-        return field;
-    }
-    return null;
 }
 
 function ResponseDueCell({ responseDueAt }: { responseDueAt: string }) {
@@ -81,107 +68,6 @@ export default function DisputeListTable({
     const tCommon = useTranslations("Common");
     const pageLocale = useLocale();
 
-    const columns: ColumnsType<DisputeListItem> = [
-        {
-            title: t("headers.case_number"),
-            dataIndex: "caseNumber",
-            key: "caseNumber",
-            width: 180,
-            sorter: true,
-            sortOrder: toTableSortOrder(query.sortBy, query.sortDir, "caseNumber"),
-            render: (caseNumber: string) => <Typography.Text strong>{caseNumber}</Typography.Text>,
-        },
-        {
-            title: t("headers.order_id"),
-            dataIndex: "merchantOrderId",
-            key: "merchantOrderId",
-            width: 160,
-            sorter: true,
-            sortOrder: toTableSortOrder(query.sortBy, query.sortDir, "merchantOrderId"),
-            render: (_, dispute) => <MerchantOrderLink merchantOrderId={dispute.merchantOrderId} />,
-        },
-        {
-            title: t("headers.channel"),
-            dataIndex: "channelCode",
-            key: "channelCode",
-            width: 120,
-            sorter: true,
-            sortOrder: toTableSortOrder(query.sortBy, query.sortDir, "channelCode"),
-            render: (channelCode?: string | null) => channelCode || "-",
-        },
-        {
-            title: t("headers.created_at"),
-            dataIndex: "createdAt",
-            key: "createdAt",
-            width: 180,
-            sorter: true,
-            sortOrder: toTableSortOrder(query.sortBy, query.sortDir, "createdAt"),
-            render: (_, dispute) => new Date(dispute.createdAt).toLocaleString(),
-        },
-        {
-            title: t("headers.amount"),
-            dataIndex: "amount",
-            key: "amount",
-            width: 130,
-            align: "right",
-            sorter: true,
-            sortOrder: toTableSortOrder(query.sortBy, query.sortDir, "amount"),
-            render: (_, dispute) => (
-                <span className={styles.amountCell}>
-                    {formatDisputeAmount(dispute.amount, dispute.currency)}
-                </span>
-            ),
-        },
-        {
-            title: t("headers.reason"),
-            key: "reason",
-            ellipsis: true,
-            render: (_, dispute) => localizeDisputeReason(dispute.reason, t),
-        },
-        {
-            title: t("headers.priority"),
-            key: "priority",
-            width: 100,
-            render: (_, dispute) => (
-                <Tag color={getPriorityColor(dispute.priority)}>{t(`priority.${dispute.priority}`)}</Tag>
-            ),
-        },
-        {
-            title: t("headers.status"),
-            dataIndex: "status",
-            key: "status",
-            width: 120,
-            sorter: true,
-            sortOrder: toTableSortOrder(query.sortBy, query.sortDir, "status"),
-            render: (_, dispute) => (
-                <Tag color={getStatusColor(dispute.status)}>{t(`status.${dispute.status}`)}</Tag>
-            ),
-        },
-        {
-            title: t("headers.response_due"),
-            dataIndex: "responseDueAt",
-            key: "responseDueAt",
-            width: 200,
-            sorter: true,
-            sortOrder: toTableSortOrder(query.sortBy, query.sortDir, "responseDueAt"),
-            render: (_, dispute) => <ResponseDueCell responseDueAt={dispute.responseDueAt} />,
-        },
-        {
-            title: tCommon("actions"),
-            key: "actions",
-            align: "right",
-            width: 100,
-            fixed: "right",
-            render: (_, dispute) => (
-                <Link href={`/${pageLocale}/dashboard/disputes/${dispute.id}`}>
-                    <Button type="link" icon={<EyeOutlined />} size="small">
-                        {tCommon("view")}
-                    </Button>
-                </Link>
-            ),
-        },
-    ];
-
     const { tableLoading, locale: tableLocale, refreshBanner } = useDashboardTableFeedback({
         loading,
         isRefreshing,
@@ -191,49 +77,180 @@ export default function DisputeListTable({
         onRetry,
     });
 
-    const handleTableChange = (
-        pagination: TablePaginationConfig,
-        _filters: Record<string, FilterValue | null>,
-        sorter: SorterResult<DisputeListItem> | SorterResult<DisputeListItem>[],
-    ) => {
-        const singleSorter = Array.isArray(sorter) ? sorter[0] : sorter;
-        const sortField = resolveSortField(
-            normalizeSortKey(singleSorter?.field ?? singleSorter?.columnKey),
-        );
-        const next: DisputeListQuery = {
+    const handleSort = (field: DisputeSortField) => {
+        const isCurrent = query.sortBy === field;
+        const nextDir = isCurrent && query.sortDir === "asc" ? "desc" : "asc";
+        onQueryChange({
             ...query,
-            page: Math.max((pagination.current ?? 1) - 1, 0),
-            size: pagination.pageSize ?? query.size,
-        };
+            page: 0,
+            sortBy: field,
+            sortDir: nextDir,
+        });
+    };
 
-        if (sortField && singleSorter?.order) {
-            next.sortBy = sortField;
-            next.sortDir = singleSorter.order === "ascend" ? "asc" : "desc";
-        }
+    const renderSortHeader = (field: DisputeSortField, label: string) => {
+        const active = query.sortBy === field;
+        const direction = active && query.sortDir === "asc" ? "asc" : "desc";
+        return (
+            <TableSortLabel
+                active={active}
+                direction={direction}
+                onClick={() => handleSort(field)}
+            >
+                {label}
+            </TableSortLabel>
+        );
+    };
 
-        onQueryChange(next);
+    const stickyRightCellSx = {
+        position: "sticky" as const,
+        right: 0,
+        zIndex: 1,
+        backgroundColor: "background.paper",
     };
 
     return (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        <Stack spacing={3} sx={{ width: "100%" }}>
             {refreshBanner}
-            <Table<DisputeListItem>
-                rowKey="id"
-                columns={columns}
-                dataSource={disputes}
-                loading={tableLoading}
-                size="middle"
-                scroll={{ x: 1520 }}
-                locale={tableLocale}
-                onChange={handleTableChange}
-                pagination={{
-                    current: query.page + 1,
-                    pageSize: query.size,
-                    total,
-                    showSizeChanger: true,
-                    showTotal: (count) => t("table_total", { count }),
-                }}
-            />
-        </Space>
+            <TableContainer
+                component={Paper}
+                elevation={0}
+                sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+            >
+                <Table sx={{ minWidth: 1520 }} size="medium">
+                    <TableHead>
+                        <TableRow>
+                            <TableCell sx={{ width: 180 }}>
+                                {renderSortHeader("caseNumber", t("headers.case_number"))}
+                            </TableCell>
+                            <TableCell sx={{ width: 160 }}>
+                                {renderSortHeader("merchantOrderId", t("headers.order_id"))}
+                            </TableCell>
+                            <TableCell sx={{ width: 120 }}>
+                                {renderSortHeader("channelCode", t("headers.channel"))}
+                            </TableCell>
+                            <TableCell sx={{ width: 180 }}>
+                                {renderSortHeader("createdAt", t("headers.created_at"))}
+                            </TableCell>
+                            <TableCell align="right" sx={{ width: 130 }}>
+                                {renderSortHeader("amount", t("headers.amount"))}
+                            </TableCell>
+                            <TableCell>{t("headers.reason")}</TableCell>
+                            <TableCell sx={{ width: 100 }}>{t("headers.priority")}</TableCell>
+                            <TableCell sx={{ width: 120 }}>
+                                {renderSortHeader("status", t("headers.status"))}
+                            </TableCell>
+                            <TableCell sx={{ width: 200 }}>
+                                {renderSortHeader("responseDueAt", t("headers.response_due"))}
+                            </TableCell>
+                            <TableCell align="right" sx={{ ...stickyRightCellSx, zIndex: 2, width: 100 }}>
+                                {tCommon("actions")}
+                            </TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {tableLoading && disputes.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={10} align="center" sx={{ py: 8 }}>
+                                    <CircularProgress size={32} />
+                                </TableCell>
+                            </TableRow>
+                        ) : disputes.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={10} align="center" sx={{ py: 6 }}>
+                                    {tableLocale?.emptyText ?? t("empty")}
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            disputes.map((dispute) => {
+                                const reasonText = localizeDisputeReason(dispute.reason, t);
+                                return (
+                                    <TableRow
+                                        key={dispute.id}
+                                        hover
+                                        sx={{
+                                            "&:hover .dispute-sticky-cell": {
+                                                backgroundColor: "#f8fafc",
+                                            },
+                                        }}
+                                    >
+                                        <TableCell>
+                                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                                {dispute.caseNumber}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <MerchantOrderLink merchantOrderId={dispute.merchantOrderId} />
+                                        </TableCell>
+                                        <TableCell>{dispute.channelCode || "-"}</TableCell>
+                                        <TableCell>{new Date(dispute.createdAt).toLocaleString()}</TableCell>
+                                        <TableCell align="right">
+                                            <span className={styles.amountCell}>
+                                                {formatDisputeAmount(dispute.amount, dispute.currency)}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell sx={{ maxWidth: 260 }}>
+                                            <Typography variant="body2" noWrap title={reasonText}>
+                                                {reasonText}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                size="small"
+                                                color={toMuiChipColor(getPriorityColor(dispute.priority))}
+                                                label={t(`priority.${dispute.priority}`)}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                size="small"
+                                                color={toMuiChipColor(getStatusColor(dispute.status))}
+                                                label={t(`status.${dispute.status}`)}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <ResponseDueCell responseDueAt={dispute.responseDueAt} />
+                                        </TableCell>
+                                        <TableCell
+                                            align="right"
+                                            className="dispute-sticky-cell"
+                                            sx={stickyRightCellSx}
+                                        >
+                                            <Button
+                                                component={Link}
+                                                href={`/${pageLocale}/dashboard/disputes/${dispute.id}`}
+                                                variant="text"
+                                                size="small"
+                                                startIcon={<Eye size={14} strokeWidth={2} />}
+                                            >
+                                                {tCommon("view")}
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })
+                        )}
+                    </TableBody>
+                </Table>
+                <TablePagination
+                    component="div"
+                    count={total}
+                    page={query.page}
+                    rowsPerPage={query.size}
+                    rowsPerPageOptions={[10, 20, 50, 100]}
+                    onPageChange={(_: unknown, newPage: number) =>
+                        onQueryChange({ ...query, page: newPage })
+                    }
+                    onRowsPerPageChange={(e: ChangeEvent<HTMLInputElement>) =>
+                        onQueryChange({
+                            ...query,
+                            page: 0,
+                            size: parseInt(e.target.value, 10),
+                        })
+                    }
+                    labelDisplayedRows={({ count }) => t("table_total", { count })}
+                />
+            </TableContainer>
+        </Stack>
     );
 }

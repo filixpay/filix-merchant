@@ -1,13 +1,24 @@
 "use client";
 
-import { Table, Tag } from "antd";
-import type { ColumnsType, TablePaginationConfig } from "antd/es/table";
+import {
+  Chip,
+  CircularProgress,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TablePagination,
+  TableRow,
+} from "@mui/material";
 import { useTranslations } from "next-intl";
 import { ApiError, type MoneyPayoutView } from "@/lib/api";
 import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-feedback";
 import MoneyAmountCell from "@/components/money/MoneyAmountCell";
 import MoneyMovementIdCell from "@/components/money/MoneyMovementIdCell";
 import listStyles from "@/components/money/MoneyListTable.module.css";
+import { toMuiChipColor } from "@/components/disputes/dispute-model";
 import { moneyStatusToneToTagColor } from "@/lib/money/activity-display";
 import { presentMoneyI18nLabel } from "@/lib/money/money-i18n-label";
 import { presentMoneyMovementAmount } from "@/lib/money/money-movement-amount";
@@ -75,81 +86,97 @@ export default function PayoutListTable({
     onRetry,
   });
 
-  const columns: ColumnsType<MoneyPayoutView> = [
-    {
-      title: t("columns.id"),
-      dataIndex: "payoutId",
-      key: "payoutId",
-      width: 240,
-      render: (value: string) => (
-        <MoneyMovementIdCell value={value} href={detailHref?.(value)} />
-      ),
-    },
-    {
-      title: t("columns.time"),
-      dataIndex: "occurredAt",
-      key: "occurredAt",
-      width: 180,
-      render: (value: string | null) => formatTime(value),
-    },
-    {
-      title: t("columns.amount"),
-      key: "amount",
-      align: "right",
-      render: (_: unknown, row) => {
-        if (row.amount == null || !row.assetCode) return "—";
-        return (
-          <MoneyAmountCell
-            presentation={presentMoneyMovementAmount({
-              amount: row.amount,
-              assetCode: row.assetCode,
-              semantic: "outflow",
-            })}
-          />
-        );
-      },
-    },
-    {
-      title: t("columns.status"),
-      dataIndex: "status",
-      key: "status",
-      width: 120,
-      render: (status: string) => {
-        const presented = presentMoneyStatus(status);
-        return (
-          <Tag color={moneyStatusToneToTagColor(presented.tone)}>
-            {presentMoneyI18nLabel(tCommon, tCommon.has, "statuses", presented.code)}
-          </Tag>
-        );
-      },
-    },
-  ];
-
-  const pagination: TablePaginationConfig = {
-    current: page + 1,
-    pageSize,
-    total,
-    showSizeChanger: false,
-    onChange: (nextPage, nextSize) => onPageChange(nextPage - 1, nextSize),
-  };
-
   return (
     <>
       {refreshBanner}
-      <Table
+      <TableContainer
+        component={Paper}
+        elevation={0}
         className={onRowClick ? listStyles.table : undefined}
-        rowKey="payoutId"
-        columns={columns}
-        dataSource={items}
-        loading={tableLoading}
-        locale={tableLocale}
-        pagination={total > 0 ? pagination : false}
-        scroll={{ x: 800 }}
-        onRow={(row) => ({
-          onClick: () => onRowClick?.(row.payoutId),
-          className: onRowClick ? "clickable-row" : undefined,
-        })}
-      />
+        sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+      >
+        <Table sx={{ minWidth: 800 }} size="medium">
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ width: 240 }}>{t("columns.id")}</TableCell>
+              <TableCell sx={{ width: 180 }}>{t("columns.time")}</TableCell>
+              <TableCell align="right">{t("columns.amount")}</TableCell>
+              <TableCell sx={{ width: 120 }}>{t("columns.status")}</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {tableLoading && items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} align="center" sx={{ py: 8 }}>
+                  <CircularProgress size={32} />
+                </TableCell>
+              </TableRow>
+            ) : items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} align="center" sx={{ py: 6 }}>
+                  {tableLocale?.emptyText ?? t("empty")}
+                </TableCell>
+              </TableRow>
+            ) : (
+              items.map((row) => {
+                const presented = presentMoneyStatus(row.status);
+                return (
+                  <TableRow
+                    key={row.payoutId}
+                    hover
+                    className={onRowClick ? "clickable-row" : undefined}
+                    onClick={() => onRowClick?.(row.payoutId)}
+                    sx={onRowClick ? { cursor: "pointer" } : undefined}
+                  >
+                    <TableCell>
+                      <MoneyMovementIdCell
+                        value={row.payoutId}
+                        href={detailHref?.(row.payoutId)}
+                      />
+                    </TableCell>
+                    <TableCell>{formatTime(row.occurredAt)}</TableCell>
+                    <TableCell align="right">
+                      {row.amount == null || !row.assetCode ? (
+                        "—"
+                      ) : (
+                        <MoneyAmountCell
+                          presentation={presentMoneyMovementAmount({
+                            amount: row.amount,
+                            assetCode: row.assetCode,
+                            semantic: "outflow",
+                          })}
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        size="small"
+                        color={toMuiChipColor(moneyStatusToneToTagColor(presented.tone))}
+                        label={presentMoneyI18nLabel(
+                          tCommon,
+                          tCommon.has,
+                          "statuses",
+                          presented.code,
+                        )}
+                      />
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+        {total > 0 ? (
+          <TablePagination
+            component="div"
+            count={total}
+            page={page}
+            rowsPerPage={pageSize}
+            rowsPerPageOptions={[]}
+            onPageChange={(_: unknown, newPage: number) => onPageChange(newPage, pageSize)}
+          />
+        ) : null}
+      </TableContainer>
     </>
   );
 }

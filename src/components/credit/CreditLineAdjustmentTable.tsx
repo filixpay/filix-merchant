@@ -1,7 +1,21 @@
 "use client";
 
-import { Alert, Button, Space, Table, Typography } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { type ChangeEvent } from "react";
+import {
+    Alert,
+    Button,
+    CircularProgress,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TablePagination,
+    TableRow,
+    Typography,
+} from "@mui/material";
 import { useTranslations } from "next-intl";
 import type { CreditLineAdjustmentView } from "@/lib/api";
 import {
@@ -48,114 +62,136 @@ export default function CreditLineAdjustmentTable({
     const t = useTranslations(translationNs);
     const tCommon = useTranslations("Common");
 
-    const columns: ColumnsType<CreditLineAdjustmentView> = [
-        {
-            title: t("headers.operator"),
-            key: "operator",
-            render: (_, item) => (
-                <Typography.Text>{item.operator || tCommon("system")}</Typography.Text>
-            ),
-        },
-    ];
-
-    if (variant === "admin") {
-        columns.push({
-            title: t("headers.debitor"),
-            key: "debitor",
-            render: (_, item) => (
-                <Space direction="vertical" size={0}>
-                    <Typography.Text>
-                        {formatPartyDisplayName(item.creditLine?.debitor) ||
-                            tCommon("unknown")}
-                    </Typography.Text>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {item.creditLine?.debitor?.code || "-"}
-                    </Typography.Text>
-                </Space>
-            ),
-        });
-    }
-
-    columns.push(
-        {
-            title: t("headers.old_limit"),
-            key: "oldLimit",
-            align: "right",
-            render: (_, item) => formatCreditAmount(item.oldLimit),
-        },
-        {
-            title: t("headers.new_limit"),
-            key: "newLimit",
-            align: "right",
-            render: (_, item) => (
-                <Typography.Text>{formatCreditAmount(item.newLimit)}</Typography.Text>
-            ),
-        },
-        {
-            title: t("headers.amount"),
-            key: "amount",
-            align: "right",
-            render: (_, item) => (
-                <Typography.Text style={{ color: getAdjustmentAmountColor(item.amount) }}>
-                    {item.amount > 0
-                        ? `+${formatCreditAmount(item.amount)}`
-                        : formatCreditAmount(item.amount)}
-                </Typography.Text>
-            ),
-        },
-        {
-            title: t("headers.created_at"),
-            key: "createdAt",
-            width: 180,
-            render: (_, item) => formatCreditDateTime(item.createdAt),
-        },
-    );
-
     const tableState = resolveDashboardTableState({
         loading,
         error: error ?? null,
         rowCount: adjustments.length,
     });
 
+    const isLoading = loading || isRefreshing;
+    const isAdmin = variant === "admin";
+    const colSpan = isAdmin ? 6 : 5;
+    const currentPage = page ?? 0;
+    const currentPageSize = pageSize ?? 20;
+
     return (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        <Stack spacing={3} sx={{ width: "100%" }}>
             {tableState === "refresh-error" ? (
                 <Alert
-                    type="warning"
-                    showIcon
-                    message={tCommon("error")}
-                    action={onRetry ? <Button size="small" onClick={onRetry}>{tCommon("refresh")}</Button> : null}
-                />
+                    severity="warning"
+                    action={
+                        onRetry ? (
+                            <Button size="small" color="inherit" onClick={onRetry}>
+                                {tCommon("refresh")}
+                            </Button>
+                        ) : undefined
+                    }
+                >
+                    {tCommon("error")}
+                </Alert>
             ) : null}
 
-            <Table
-                columns={columns}
-                dataSource={adjustments}
-                rowKey="id"
-                loading={loading || isRefreshing}
-                size="middle"
-                scroll={{ x: 900 }}
-                locale={{
-                    emptyText:
-                        tableState === "error" ? (
-                            <DashboardTableError description={emptyText || tCommon("error")} onRetry={onRetry} />
+            <TableContainer
+                component={Paper}
+                elevation={0}
+                sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+            >
+                <Table sx={{ minWidth: 900 }} size="medium">
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>{t("headers.operator")}</TableCell>
+                            {isAdmin ? <TableCell>{t("headers.debitor")}</TableCell> : null}
+                            <TableCell align="right">{t("headers.old_limit")}</TableCell>
+                            <TableCell align="right">{t("headers.new_limit")}</TableCell>
+                            <TableCell align="right">{t("headers.amount")}</TableCell>
+                            <TableCell sx={{ width: 180 }}>{t("headers.created_at")}</TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {isLoading && adjustments.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={colSpan} align="center" sx={{ py: 8 }}>
+                                    <CircularProgress size={32} />
+                                </TableCell>
+                            </TableRow>
+                        ) : adjustments.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={colSpan} align="center" sx={{ py: 6 }}>
+                                    {tableState === "error" ? (
+                                        <DashboardTableError
+                                            description={emptyText || tCommon("error")}
+                                            onRetry={onRetry}
+                                        />
+                                    ) : (
+                                        <DashboardTableEmpty description={emptyText || t("empty")} />
+                                    )}
+                                </TableCell>
+                            </TableRow>
                         ) : (
-                            <DashboardTableEmpty description={emptyText || t("empty")} />
-                        ),
-                }}
-                pagination={
-                    onPageChange
-                        ? {
-                              current: (page ?? 0) + 1,
-                              pageSize: pageSize ?? 20,
-                              total: total ?? 0,
-                              showSizeChanger: true,
-                              onChange: (nextPage, nextPageSize) =>
-                                  onPageChange(nextPage - 1, nextPageSize),
-                          }
-                        : false
-                }
-            />
-        </Space>
+                            adjustments.map((item) => (
+                                <TableRow key={item.id} hover>
+                                    <TableCell>
+                                        <Typography variant="body2">
+                                            {item.operator || tCommon("system")}
+                                        </Typography>
+                                    </TableCell>
+                                    {isAdmin ? (
+                                        <TableCell>
+                                            <Stack spacing={0}>
+                                                <Typography variant="body2">
+                                                    {formatPartyDisplayName(
+                                                        item.creditLine?.debitor,
+                                                    ) || tCommon("unknown")}
+                                                </Typography>
+                                                <Typography
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                >
+                                                    {item.creditLine?.debitor?.code || "-"}
+                                                </Typography>
+                                            </Stack>
+                                        </TableCell>
+                                    ) : null}
+                                    <TableCell align="right">
+                                        {formatCreditAmount(item.oldLimit)}
+                                    </TableCell>
+                                    <TableCell align="right">
+                                        <Typography variant="body2">
+                                            {formatCreditAmount(item.newLimit)}
+                                        </Typography>
+                                    </TableCell>
+                                    <TableCell align="right">
+                                        <Typography
+                                            variant="body2"
+                                            sx={{ color: getAdjustmentAmountColor(item.amount) }}
+                                        >
+                                            {item.amount > 0
+                                                ? `+${formatCreditAmount(item.amount)}`
+                                                : formatCreditAmount(item.amount)}
+                                        </Typography>
+                                    </TableCell>
+                                    <TableCell>{formatCreditDateTime(item.createdAt)}</TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+                {onPageChange ? (
+                    <TablePagination
+                        component="div"
+                        count={total ?? 0}
+                        page={currentPage}
+                        rowsPerPage={currentPageSize}
+                        rowsPerPageOptions={[10, 20, 50, 100]}
+                        onPageChange={(_: unknown, newPage: number) =>
+                            onPageChange(newPage, currentPageSize)
+                        }
+                        onRowsPerPageChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            onPageChange(0, parseInt(e.target.value, 10))
+                        }
+                    />
+                ) : null}
+            </TableContainer>
+        </Stack>
     );
 }

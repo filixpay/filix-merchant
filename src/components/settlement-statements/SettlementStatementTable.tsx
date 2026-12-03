@@ -1,8 +1,18 @@
 "use client";
 
-import { Tooltip } from "antd";
-import type { ColumnsType, TablePaginationConfig } from "antd/es/table";
-import { Table } from "antd";
+import { type ChangeEvent } from "react";
+import {
+  CircularProgress,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TablePagination,
+  TableRow,
+  Tooltip,
+} from "@mui/material";
 import { AlertCircle, CheckCircle2, ChevronRight, Clock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-feedback";
@@ -130,109 +140,136 @@ export default function SettlementStatementTable({
     onRetry,
   });
 
-  const columns: ColumnsType<SettlementStatementSummary> = [
-    {
-      title: t("columns.periodKey"),
-      dataIndex: "periodKey",
-      key: "periodKey",
-      width: 160,
-      render: (value: string) => <span className={styles.periodCell}>{value}</span>,
-    },
-    {
-      title: t("columns.asset"),
-      dataIndex: "assetCode",
-      key: "assetCode",
-      width: 120,
-      render: (value: string) => <MoneyAssetLabel assetCode={value} compact />,
-    },
-    {
-      title: t("columns.periodState"),
-      key: "periodState",
-      width: 120,
-      render: (_: unknown, row) => <PeriodStateBadge state={row.periodState} />,
-    },
-    {
-      title: t("columns.settlementNet"),
-      key: "settlementNet",
-      align: "right",
-      width: 160,
-      render: (_: unknown, row) => (
-        <AmountCell
-          value={row.settlementNet}
-          assetCode={row.assetCode}
-          locale={locale}
-          primary
-        />
-      ),
-    },
-    {
-      title: t("columns.released"),
-      key: "releasedAmount",
-      align: "right",
-      width: 140,
-      render: (_: unknown, row) => (
-        <AmountCell value={row.releasedAmount} assetCode={row.assetCode} locale={locale} />
-      ),
-    },
-    {
-      title: t("columns.payout"),
-      key: "payoutAmount",
-      align: "right",
-      width: 140,
-      render: (_: unknown, row) => (
-        <AmountCell value={row.payoutAmount} assetCode={row.assetCode} locale={locale} />
-      ),
-    },
-    {
-      title: t("columns.coverage"),
-      key: "coverageState",
-      align: "center",
-      width: 130,
-      render: (_: unknown, row) => <CoverageBadge state={row.coverageState} />,
-    },
-    {
-      title: t("columns.actions"),
-      key: "actions",
-      align: "right",
-      width: 100,
-      fixed: "right",
-      render: (_: unknown, row) => (
-        <button
-          type="button"
-          className={styles.detailLink}
-          onClick={() => onOpenDetail?.(row.statementKey)}
-          aria-label={t("actions.view_detail")}
-        >
-          {t("actions.view_detail")}
-          <ChevronRight size={13} strokeWidth={2} />
-        </button>
-      ),
-    },
-  ];
-
-  const pagination: TablePaginationConfig = {
-    current: page + 1,
-    pageSize,
-    total,
-    showSizeChanger: true,
-    showTotal: (count) => t("pagination.total", { count }),
-    onChange: (nextPage, nextSize) => onPageChange(nextPage - 1, nextSize),
+  const stickyRightCellSx = {
+    position: "sticky" as const,
+    right: 0,
+    zIndex: 1,
+    backgroundColor: "background.paper",
   };
 
   return (
     <>
       {refreshBanner}
       <div className={styles.tableWrap}>
-        <Table<SettlementStatementSummary>
-          rowKey="statementKey"
-          size="middle"
-          columns={columns}
-          dataSource={items}
-          loading={tableLoading}
-          locale={tableLocale}
-          pagination={pagination}
-          scroll={{ x: 1080 }}
-        />
+        <TableContainer
+          component={Paper}
+          elevation={0}
+          sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+        >
+          <Table sx={{ minWidth: 1080 }} size="medium">
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ width: 160 }}>{t("columns.periodKey")}</TableCell>
+                <TableCell sx={{ width: 120 }}>{t("columns.asset")}</TableCell>
+                <TableCell sx={{ width: 120 }}>{t("columns.periodState")}</TableCell>
+                <TableCell align="right" sx={{ width: 160 }}>
+                  {t("columns.settlementNet")}
+                </TableCell>
+                <TableCell align="right" sx={{ width: 140 }}>
+                  {t("columns.released")}
+                </TableCell>
+                <TableCell align="right" sx={{ width: 140 }}>
+                  {t("columns.payout")}
+                </TableCell>
+                <TableCell align="center" sx={{ width: 130 }}>
+                  {t("columns.coverage")}
+                </TableCell>
+                <TableCell align="right" sx={{ ...stickyRightCellSx, zIndex: 2, width: 100 }}>
+                  {t("columns.actions")}
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {tableLoading && items.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} align="center" sx={{ py: 8 }}>
+                    <CircularProgress size={32} />
+                  </TableCell>
+                </TableRow>
+              ) : items.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                    {tableLocale?.emptyText ?? t("empty")}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                items.map((row) => (
+                  <TableRow
+                    key={row.statementKey}
+                    hover
+                    sx={{
+                      "&:hover .statement-sticky-cell": {
+                        backgroundColor: "#f8fafc",
+                      },
+                    }}
+                  >
+                    <TableCell>
+                      <span className={styles.periodCell}>{row.periodKey}</span>
+                    </TableCell>
+                    <TableCell>
+                      <MoneyAssetLabel assetCode={row.assetCode} compact />
+                    </TableCell>
+                    <TableCell>
+                      <PeriodStateBadge state={row.periodState} />
+                    </TableCell>
+                    <TableCell align="right">
+                      <AmountCell
+                        value={row.settlementNet}
+                        assetCode={row.assetCode}
+                        locale={locale}
+                        primary
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      <AmountCell
+                        value={row.releasedAmount}
+                        assetCode={row.assetCode}
+                        locale={locale}
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      <AmountCell
+                        value={row.payoutAmount}
+                        assetCode={row.assetCode}
+                        locale={locale}
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      <CoverageBadge state={row.coverageState} />
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      className="statement-sticky-cell"
+                      sx={stickyRightCellSx}
+                    >
+                      <button
+                        type="button"
+                        className={styles.detailLink}
+                        onClick={() => onOpenDetail?.(row.statementKey)}
+                        aria-label={t("actions.view_detail")}
+                      >
+                        {t("actions.view_detail")}
+                        <ChevronRight size={13} strokeWidth={2} />
+                      </button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+          <TablePagination
+            component="div"
+            count={total}
+            page={page}
+            rowsPerPage={pageSize}
+            rowsPerPageOptions={[10, 20, 50, 100]}
+            onPageChange={(_: unknown, newPage: number) => onPageChange(newPage, pageSize)}
+            onRowsPerPageChange={(e: ChangeEvent<HTMLInputElement>) =>
+              onPageChange(0, parseInt(e.target.value, 10))
+            }
+            labelDisplayedRows={({ count }) => t("pagination.total", { count })}
+          />
+        </TableContainer>
       </div>
     </>
   );

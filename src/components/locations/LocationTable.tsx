@@ -1,8 +1,21 @@
 "use client";
 
-import { Button, Popconfirm, Space, Table, Tag, Typography } from "antd";
-import type { ColumnsType } from "antd/es/table";
-import { DeleteOutlined, EditOutlined, QrcodeOutlined } from "@ant-design/icons";
+import { useState } from "react";
+import {
+    CircularProgress,
+    IconButton,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TablePagination,
+    TableRow,
+    Typography,
+} from "@mui/material";
+import { Pencil, QrCode, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { LocationView, SubMerchantView } from "@/lib/api";
 import {
@@ -15,6 +28,7 @@ import {
 import { useDashboardTableFeedback } from "@/lib/dashboard/use-dashboard-table-feedback";
 import DateTimeCell from "@/components/layout/DateTimeCell";
 import StatusBadge, { type StatusBadgeTone } from "@/components/layout/StatusBadge";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface LocationTableProps {
     locations: LocationView[];
@@ -51,6 +65,7 @@ export default function LocationTable({
 }: LocationTableProps) {
     const t = useTranslations("Locations");
     const tCommon = useTranslations("Common");
+    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
     const mapStatusToTone = (status: string): StatusBadgeTone => {
         const s = (status || "").toUpperCase();
@@ -59,96 +74,6 @@ export default function LocationTable({
         if (s === "DELETED") return "danger";
         return "neutral";
     };
-
-    const columns: ColumnsType<LocationView> = [
-        {
-            title: t("headers.name"),
-            dataIndex: "name",
-            key: "name",
-            render: (name: string) => <Typography.Text>{name}</Typography.Text>,
-        },
-        {
-            title: t("headers.sub_merchant"),
-            key: "subMerchant",
-            render: (_, record) => resolveSubMerchantName(record, subMerchants),
-        },
-        {
-            title: t("headers.address"),
-            dataIndex: "address",
-            key: "address",
-            render: (val: string) => val || "-",
-        },
-        {
-            title: t("headers.contact"),
-            key: "contact",
-            render: (_, record) => (
-                <Space direction="vertical" size={0}>
-                    {record.mobilePhone && (
-                        <Typography.Text style={{ fontSize: 12 }}>
-                            Tel: {maskLocationPhone(record.mobilePhone)}
-                        </Typography.Text>
-                    )}
-                    {record.cantactEmail && (
-                        <Typography.Text style={{ fontSize: 12 }}>
-                            Email: {maskLocationEmail(record.cantactEmail)}
-                        </Typography.Text>
-                    )}
-                </Space>
-            ),
-        },
-        {
-            title: t("headers.status"),
-            key: "status",
-            render: (_, record) => (
-                <StatusBadge 
-                    label={getLocationStatusLabel(record.status, (key: string) => t(key as Parameters<typeof t>[0]))} 
-                    tone={mapStatusToTone(record.status)} 
-                />
-            ),
-        },
-        {
-            title: t("headers.default"),
-            key: "default",
-            render: (_, record) => (
-                <StatusBadge 
-                    label={getLocationDefaultLabel(record.default, (key) => tCommon(key as Parameters<typeof tCommon>[0]))}
-                    tone={record.default ? "info" : "neutral"}
-                    hideDot
-                />
-            ),
-        },
-        {
-            title: t("headers.created_at"),
-            key: "createdAt",
-            width: 160,
-            render: (_, record) => <DateTimeCell value={record.createdAt} />,
-        },
-        {
-            title: tCommon("actions"),
-            key: "actions",
-            align: "right",
-            width: 130,
-            render: (_, record) => (
-                <Space>
-                    <Button
-                        size="small"
-                        icon={<QrcodeOutlined />}
-                        title={t("qrcode")}
-                        onClick={() => onShowQr?.(record)}
-                    />
-                    <Button size="small" icon={<EditOutlined />} onClick={() => onEdit?.(record)} />
-                    <Popconfirm
-                        title={t("confirm_delete")}
-                        onConfirm={() => onDelete?.(record.id)}
-                        okText={tCommon("submit")}
-                        cancelText={tCommon("cancel")}
-                    >
-                        <Button size="small" danger icon={<DeleteOutlined />} />
-                    </Popconfirm>
-                </Space>
-            ),
-        },
-    ];
 
     const { tableLoading, locale, refreshBanner } = useDashboardTableFeedback({
         loading,
@@ -160,29 +85,147 @@ export default function LocationTable({
     });
 
     return (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
-            {refreshBanner}
-            <Table
-                columns={columns}
-                dataSource={locations}
-                rowKey="id"
-                loading={tableLoading}
-                size="middle"
-                scroll={{ x: 1100 }}
-                locale={locale}
-                pagination={
-                    onPageChange
-                        ? {
-                              current: (page ?? 0) + 1,
-                              pageSize: pageSize ?? 20,
-                              total: total ?? 0,
-                              showSizeChanger: true,
-                              showTotal: (count) => tCommon("total", { count }),
-                              onChange: (p) => onPageChange(p - 1),
-                          }
-                        : false
-                }
+        <>
+            <Stack spacing={3} sx={{ width: "100%" }}>
+                {refreshBanner}
+                <TableContainer
+                    component={Paper}
+                    elevation={0}
+                    sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+                >
+                    <Table sx={{ minWidth: 1100 }} size="medium">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>{t("headers.name")}</TableCell>
+                                <TableCell>{t("headers.sub_merchant")}</TableCell>
+                                <TableCell>{t("headers.address")}</TableCell>
+                                <TableCell>{t("headers.contact")}</TableCell>
+                                <TableCell>{t("headers.status")}</TableCell>
+                                <TableCell>{t("headers.default")}</TableCell>
+                                <TableCell sx={{ width: 160 }}>{t("headers.created_at")}</TableCell>
+                                <TableCell align="right" sx={{ width: 130 }}>
+                                    {tCommon("actions")}
+                                </TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {tableLoading && locations.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={8} align="center" sx={{ py: 8 }}>
+                                        <CircularProgress size={32} />
+                                    </TableCell>
+                                </TableRow>
+                            ) : locations.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                                        {locale?.emptyText ?? t("empty")}
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                locations.map((record) => (
+                                    <TableRow key={record.id} hover>
+                                        <TableCell>
+                                            <Typography variant="body2">{record.name}</Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            {resolveSubMerchantName(record, subMerchants)}
+                                        </TableCell>
+                                        <TableCell>{record.address || "-"}</TableCell>
+                                        <TableCell>
+                                            <Stack spacing={0}>
+                                                {record.mobilePhone && (
+                                                    <Typography variant="caption">
+                                                        Tel: {maskLocationPhone(record.mobilePhone)}
+                                                    </Typography>
+                                                )}
+                                                {record.cantactEmail && (
+                                                    <Typography variant="caption">
+                                                        Email: {maskLocationEmail(record.cantactEmail)}
+                                                    </Typography>
+                                                )}
+                                            </Stack>
+                                        </TableCell>
+                                        <TableCell>
+                                            <StatusBadge
+                                                label={getLocationStatusLabel(record.status, (key: string) =>
+                                                    t(key as Parameters<typeof t>[0]),
+                                                )}
+                                                tone={mapStatusToTone(record.status)}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <StatusBadge
+                                                label={getLocationDefaultLabel(record.default, (key) =>
+                                                    tCommon(key as Parameters<typeof tCommon>[0]),
+                                                )}
+                                                tone={record.default ? "info" : "neutral"}
+                                                hideDot
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <DateTimeCell value={record.createdAt} />
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+                                                <IconButton
+                                                    size="small"
+                                                    title={t("qrcode")}
+                                                    aria-label={t("qrcode")}
+                                                    onClick={() => onShowQr?.(record)}
+                                                >
+                                                    <QrCode size={15} strokeWidth={2} />
+                                                </IconButton>
+                                                <IconButton
+                                                    size="small"
+                                                    aria-label={tCommon("edit")}
+                                                    onClick={() => onEdit?.(record)}
+                                                >
+                                                    <Pencil size={15} strokeWidth={2} />
+                                                </IconButton>
+                                                <IconButton
+                                                    size="small"
+                                                    color="error"
+                                                    aria-label={tCommon("delete")}
+                                                    onClick={() => setDeleteTargetId(record.id)}
+                                                >
+                                                    <Trash2 size={15} strokeWidth={2} />
+                                                </IconButton>
+                                            </Stack>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
+                    {onPageChange ? (
+                        <TablePagination
+                            component="div"
+                            count={total ?? 0}
+                            page={page ?? 0}
+                            rowsPerPage={pageSize ?? 20}
+                            rowsPerPageOptions={[]}
+                            onPageChange={(_: unknown, newPage: number) => onPageChange(newPage)}
+                            labelDisplayedRows={({ count }) => tCommon("total", { count })}
+                        />
+                    ) : null}
+                </TableContainer>
+            </Stack>
+
+            <ConfirmDialog
+                open={deleteTargetId !== null}
+                title={t("confirm_delete")}
+                content=""
+                confirmText={tCommon("submit")}
+                cancelText={tCommon("cancel")}
+                confirmColor="error"
+                onClose={() => setDeleteTargetId(null)}
+                onConfirm={() => {
+                    if (deleteTargetId !== null) {
+                        onDelete?.(deleteTargetId);
+                    }
+                    setDeleteTargetId(null);
+                }}
             />
-        </Space>
+        </>
     );
 }

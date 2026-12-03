@@ -4583,7 +4583,8 @@
     "download": "下载",
     "back": "返回",
     "view": "查看",
-    "total": "合计"
+    "total": "合计",
+    "rows_per_page": "每页行数"
   },
   "CreditLimit": {
     "title": "信用额度管理",

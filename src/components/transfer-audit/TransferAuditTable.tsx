@@ -1,9 +1,20 @@
 ﻿"use client";
 
 import React, { useState } from "react";
-import { Table, Typography, Button, Space } from "antd";
+import {
+    Button,
+    CircularProgress,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    Typography,
+} from "@mui/material";
 import { useTranslations } from "next-intl";
-import type { ColumnsType } from "antd/es/table";
 import { TransferId, TransferView } from "@/lib/api";
 import TransferAuditModal from "./TransferAuditModal";
 import TransferReviewModal from "./TransferReviewModal";
@@ -52,133 +63,6 @@ export default function TransferAuditTable({
         setIsModalOpen(true);
     };
 
-    const columns: ColumnsType<TransferView> = [
-        {
-            title: t("headers.merchant_order_id"),
-            key: "order",
-            width: 320,
-            render: (_: unknown, r: TransferView) => (
-                <Space direction="vertical" size={2}>
-                    <TradeNoText value={r.order?.merchantOrderId} />
-                    <Typography.Text className={styles.secondaryMeta}>
-                        {t("headers.transaction_id")}: {formatTransferMetaValue(r.order?.tradeNo)}
-                    </Typography.Text>
-                </Space>
-            ),
-        },
-        {
-            title: t("headers.transaction_id"),
-            dataIndex: "transactionId",
-            key: "transactionId",
-            render: (val: string) => (
-                <Typography.Text className={styles.secondaryMeta}>
-                    {formatTransferMetaValue(val)}
-                </Typography.Text>
-            ),
-        },
-        {
-            title: t("headers.payer"),
-            key: "payer",
-            render: (_: unknown, r: TransferView) => (
-                <Space direction="vertical" size={1}>
-                    <Typography.Text>{formatTransferMetaValue(r.payerAccountHolder)}</Typography.Text>
-                    <Typography.Text className={styles.secondaryMeta}>
-                        {formatTransferPartyAccountHint(r.payerBankName, r.payerAccountNumber)}
-                    </Typography.Text>
-                </Space>
-            ),
-        },
-        {
-            title: t("headers.payee"),
-            key: "payee",
-            render: (_: unknown, r: TransferView) => (
-                <Space direction="vertical" size={1}>
-                    <Typography.Text>{formatTransferMetaValue(r.payeeAccountHolder)}</Typography.Text>
-                    <Typography.Text className={styles.secondaryMeta}>
-                        {formatTransferPartyAccountHint(r.payeeBankName, r.payeeAccountNumber)}
-                    </Typography.Text>
-                </Space>
-            ),
-        },
-        {
-            title: t("headers.amount"),
-            key: "amount",
-            align: "right" as const,
-            render: (_: unknown, r: TransferView) => (
-                <Typography.Text className={styles.amountValue}>
-                    {formatTransferAmount({
-                        amount: r.order?.totalAmount?.amount ?? r.totalAmount,
-                        currency: r.order?.totalAmount?.currency ?? "USD",
-                        formatted: r.order?.totalAmount?.formatted,
-                    })}
-                </Typography.Text>
-            ),
-        },
-        {
-            title: t("headers.approval_operator"),
-            key: "audit",
-            render: (_: unknown, r: TransferView) => (
-                <Space direction="vertical" size={0}>
-                    <Typography.Text>{r.auditOperator || "-"}</Typography.Text>
-                    {r.auditDate && (
-                        <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                            {new Date(r.auditDate).toLocaleString()}
-                        </Typography.Text>
-                    )}
-                </Space>
-            ),
-        },
-        ...(mode === "REVIEW" ? [
-            {
-                title: t("headers.review_operator"),
-                key: "review",
-                render: (_: unknown, r: TransferView) => (
-                    <Space direction="vertical" size={0}>
-                        <Typography.Text>{r.reviewOperator || "-"}</Typography.Text>
-                        {r.reviewDate && (
-                            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                                {new Date(r.reviewDate).toLocaleString()}
-                            </Typography.Text>
-                        )}
-                    </Space>
-                ),
-            }
-        ] : []),
-        {
-            title: t("headers.created_at"),
-            dataIndex: "createdAt",
-            key: "createdAt",
-            render: (val: string) => (
-                <Typography.Text className={styles.secondaryMeta}>
-                    {new Date(val).toLocaleString()}
-                </Typography.Text>
-            ),
-        },
-        {
-            title: t("headers.actions"),
-            key: "actions",
-            fixed: "right" as const,
-            width: 150,
-            align: "right" as const,
-            render: (_: unknown, r: TransferView) => (
-                <Space>
-                    <Button type="link" size="small" onClick={() => handleOpenModal(r.id, true)}>
-                        {t("view_btn")}
-                    </Button>
-                    {(currentStatus === "PENDING" || currentStatus === "INITIAL") && (
-                        <Button
-                            type="primary"
-                            size="small"
-                            onClick={() => handleOpenModal(r.id, false)}
-                        >
-                            {mode === "AUDIT" ? t("audit_btn") : t("confirm_btn")}
-                        </Button>
-                    )}
-                </Space>
-            ),
-        },
-    ];
-
     const { tableLoading, locale, refreshBanner } = useDashboardTableFeedback({
         loading,
         isRefreshing,
@@ -188,21 +72,218 @@ export default function TransferAuditTable({
         onRetry,
     });
 
+    const stickyRightCellSx = {
+        position: "sticky" as const,
+        right: 0,
+        zIndex: 1,
+        backgroundColor: "background.paper",
+    };
+
+    const colSpan = mode === "REVIEW" ? 9 : 8;
+
     return (
         <>
-            <Space direction="vertical" size={12} style={{ width: "100%" }}>
+            <Stack spacing={3} sx={{ width: "100%" }}>
                 {refreshBanner}
-                <Table
-                    columns={columns}
-                    dataSource={transfers}
-                    rowKey="id"
-                    loading={tableLoading}
-                    scroll={{ x: 1400 }}
-                    size="middle"
-                    locale={locale}
-                    pagination={false}
-                />
-            </Space>
+                <TableContainer
+                    component={Paper}
+                    elevation={0}
+                    sx={{ borderRadius: "8px", border: "1px solid #eef2f6", overflowX: "auto" }}
+                >
+                    <Table sx={{ minWidth: 1400 }} size="medium">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell sx={{ width: 320 }}>
+                                    {t("headers.merchant_order_id")}
+                                </TableCell>
+                                <TableCell>{t("headers.transaction_id")}</TableCell>
+                                <TableCell>{t("headers.payer")}</TableCell>
+                                <TableCell>{t("headers.payee")}</TableCell>
+                                <TableCell align="right">{t("headers.amount")}</TableCell>
+                                <TableCell>{t("headers.approval_operator")}</TableCell>
+                                {mode === "REVIEW" ? (
+                                    <TableCell>{t("headers.review_operator")}</TableCell>
+                                ) : null}
+                                <TableCell>{t("headers.created_at")}</TableCell>
+                                <TableCell
+                                    align="right"
+                                    sx={{ ...stickyRightCellSx, zIndex: 2, width: 150 }}
+                                >
+                                    {t("headers.actions")}
+                                </TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {tableLoading && transfers.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={colSpan} align="center" sx={{ py: 8 }}>
+                                        <CircularProgress size={32} />
+                                    </TableCell>
+                                </TableRow>
+                            ) : transfers.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={colSpan} align="center" sx={{ py: 6 }}>
+                                        {locale?.emptyText ?? tCommon("no_data")}
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                transfers.map((r) => (
+                                    <TableRow
+                                        key={r.id}
+                                        hover
+                                        sx={{
+                                            "&:hover .transfer-audit-sticky-cell": {
+                                                backgroundColor: "#f8fafc",
+                                            },
+                                        }}
+                                    >
+                                        <TableCell>
+                                            <Stack spacing={0.5}>
+                                                <TradeNoText value={r.order?.merchantOrderId} />
+                                                <Typography
+                                                    variant="caption"
+                                                    className={styles.secondaryMeta}
+                                                >
+                                                    {t("headers.transaction_id")}:{" "}
+                                                    {formatTransferMetaValue(r.order?.tradeNo)}
+                                                </Typography>
+                                            </Stack>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography
+                                                variant="caption"
+                                                className={styles.secondaryMeta}
+                                            >
+                                                {formatTransferMetaValue(r.transactionId)}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Stack spacing={0.25}>
+                                                <Typography variant="body2">
+                                                    {formatTransferMetaValue(r.payerAccountHolder)}
+                                                </Typography>
+                                                <Typography
+                                                    variant="caption"
+                                                    className={styles.secondaryMeta}
+                                                >
+                                                    {formatTransferPartyAccountHint(
+                                                        r.payerBankName,
+                                                        r.payerAccountNumber,
+                                                    )}
+                                                </Typography>
+                                            </Stack>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Stack spacing={0.25}>
+                                                <Typography variant="body2">
+                                                    {formatTransferMetaValue(r.payeeAccountHolder)}
+                                                </Typography>
+                                                <Typography
+                                                    variant="caption"
+                                                    className={styles.secondaryMeta}
+                                                >
+                                                    {formatTransferPartyAccountHint(
+                                                        r.payeeBankName,
+                                                        r.payeeAccountNumber,
+                                                    )}
+                                                </Typography>
+                                            </Stack>
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            <Typography
+                                                variant="body2"
+                                                className={styles.amountValue}
+                                            >
+                                                {formatTransferAmount({
+                                                    amount:
+                                                        r.order?.totalAmount?.amount ??
+                                                        r.totalAmount,
+                                                    currency:
+                                                        r.order?.totalAmount?.currency ?? "USD",
+                                                    formatted: r.order?.totalAmount?.formatted,
+                                                })}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Stack spacing={0}>
+                                                <Typography variant="body2">
+                                                    {r.auditOperator || "-"}
+                                                </Typography>
+                                                {r.auditDate && (
+                                                    <Typography
+                                                        variant="caption"
+                                                        color="text.secondary"
+                                                        sx={{ fontSize: 11 }}
+                                                    >
+                                                        {new Date(r.auditDate).toLocaleString()}
+                                                    </Typography>
+                                                )}
+                                            </Stack>
+                                        </TableCell>
+                                        {mode === "REVIEW" ? (
+                                            <TableCell>
+                                                <Stack spacing={0}>
+                                                    <Typography variant="body2">
+                                                        {r.reviewOperator || "-"}
+                                                    </Typography>
+                                                    {r.reviewDate && (
+                                                        <Typography
+                                                            variant="caption"
+                                                            color="text.secondary"
+                                                            sx={{ fontSize: 11 }}
+                                                        >
+                                                            {new Date(r.reviewDate).toLocaleString()}
+                                                        </Typography>
+                                                    )}
+                                                </Stack>
+                                            </TableCell>
+                                        ) : null}
+                                        <TableCell>
+                                            <Typography
+                                                variant="caption"
+                                                className={styles.secondaryMeta}
+                                            >
+                                                {new Date(r.createdAt).toLocaleString()}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell
+                                            align="right"
+                                            className="transfer-audit-sticky-cell"
+                                            sx={stickyRightCellSx}
+                                        >
+                                            <Stack
+                                                direction="row"
+                                                spacing={1}
+                                                sx={{ justifyContent: "flex-end" }}
+                                            >
+                                                <Button
+                                                    variant="text"
+                                                    size="small"
+                                                    onClick={() => handleOpenModal(r.id, true)}
+                                                >
+                                                    {t("view_btn")}
+                                                </Button>
+                                                {(currentStatus === "PENDING" ||
+                                                    currentStatus === "INITIAL") && (
+                                                    <Button
+                                                        variant="contained"
+                                                        size="small"
+                                                        onClick={() => handleOpenModal(r.id, false)}
+                                                    >
+                                                        {mode === "AUDIT"
+                                                            ? t("audit_btn")
+                                                            : t("confirm_btn")}
+                                                    </Button>
+                                                )}
+                                            </Stack>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
+            </Stack>
             {mode === "AUDIT" ? (
                 <TransferAuditModal
                     isOpen={isModalOpen}

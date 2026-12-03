@@ -4510,7 +4510,8 @@
     "download": "다운로드",
     "back": "뒤로",
     "view": "보기",
-    "total": "합계"
+    "total": "합계",
+    "rows_per_page": "페이지당 행 수"
   },
   "CreditLimit": {
     "title": "신용 한도 관리",

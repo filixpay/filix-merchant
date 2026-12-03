@@ -4510,7 +4510,8 @@
     "download": "Herunterladen",
     "back": "Zurück",
     "view": "Anzeigen",
-    "total": "Gesamt"
+    "total": "Gesamt",
+    "rows_per_page": "Zeilen pro Seite"
   },
   "CreditLimit": {
     "title": "Kreditlimitverwaltung",

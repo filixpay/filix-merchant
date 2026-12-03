@@ -1,4 +1,26 @@
+import type { ChipProps } from "@mui/material";
 import { CoverageClaimStatus, DisputeStatus, RiskPriority } from "@/lib/api";
+
+export function toMuiChipColor(color: string): ChipProps["color"] {
+    switch (color) {
+        case "red":
+        case "error":
+            return "error";
+        case "gold":
+        case "orange":
+        case "warning":
+            return "warning";
+        case "blue":
+            return "info";
+        case "purple":
+            return "secondary";
+        case "green":
+        case "success":
+            return "success";
+        default:
+            return "default";
+    }
+}
 
 export type ResponseDueUrgency = "overdue" | "critical" | "soon" | "normal";
 
