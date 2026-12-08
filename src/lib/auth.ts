@@ -92,30 +92,39 @@ export const authOptions: NextAuthOptions = {
             return session;
         },
 
-        // 关键：添加 redirect 回调
-        async redirect({ url, baseUrl }) {
-            console.log('Auth redirect callback:', { url, baseUrl });
+        // 关键：严格校验 trustedBase 与同源 redirect
+        async redirect({ url }) {
+            const trustedBase = new URL(env.siteUrl);
 
-            // 确保 baseUrl 是 HTTPS
-            const safeBaseUrl = baseUrl.replace(/^http:/, 'https:');
-
-            // 如果 url 是相对路径，加上 baseUrl
-            if (url.startsWith('/')) {
-                const fullUrl = `${safeBaseUrl.replace('/auth-api/auth', '')}${url}`;
-                console.log('Redirect to relative path:', fullUrl);
-                return fullUrl;
+            if (
+                !["http:", "https:"].includes(trustedBase.protocol) ||
+                trustedBase.username ||
+                trustedBase.password ||
+                trustedBase.pathname !== "/" ||
+                trustedBase.search ||
+                trustedBase.hash ||
+                (env.isProduction && trustedBase.protocol !== "https:")
+            ) {
+                throw new Error("Invalid trusted application URL configuration");
             }
 
-            // 如果是绝对路径，确保是 HTTPS
-            const parsedUrl = new URL(url);
-            if (parsedUrl.protocol === 'http:') {
-                parsedUrl.protocol = 'https:';
-                console.log('Force HTTPS redirect:', parsedUrl.toString());
-                return parsedUrl.toString();
+            const allowedProtocol = env.isProduction ? "https:" : trustedBase.protocol;
+
+            try {
+                const target = new URL(url, trustedBase.origin);
+                if (
+                    !target.username &&
+                    !target.password &&
+                    target.origin === trustedBase.origin &&
+                    target.protocol === allowedProtocol
+                ) {
+                    return target.toString();
+                }
+            } catch {
+                // Invalid URL falls back to trustedBase.origin
             }
 
-            console.log('Redirect to:', url);
-            return url;
+            return trustedBase.origin;
         },
     },
 

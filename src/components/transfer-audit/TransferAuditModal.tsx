@@ -18,6 +18,7 @@ import {
 import dayjs from "dayjs";
 import { useTranslations } from "next-intl";
 import { ApiError, TransferDetailResponse, TransferId, api } from "@/lib/api";
+import { buildSafeImageDataUri } from "@/lib/security/safe-url";
 import {
     formatTransferAmount,
     formatTransferMetaValue,
@@ -159,9 +160,10 @@ export default function TransferAuditModal({
         }
     };
 
-    const proofImage = detail?.fileMeta?.fileBase64
-        ? `data:${detail.fileMeta.mimeType};base64,${detail.fileMeta.fileBase64}`
-        : null;
+    const proofImage = buildSafeImageDataUri(
+        detail?.fileMeta?.mimeType,
+        detail?.fileMeta?.fileBase64,
+    );
 
     return (
         <Modal

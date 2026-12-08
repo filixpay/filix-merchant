@@ -23,6 +23,10 @@ server {
     add_header X-Frame-Options "SAMEORIGIN";
     add_header X-Content-Type-Options "nosniff";
     add_header Referrer-Policy "strict-origin-when-cross-origin";
+    # Isolated/staging verification ONLY (do NOT enable in production until script-src/img-src are finalized).
+    # Report-Only logs violations to the browser console without blocking requests (no central collector defined yet).
+    # Note: img-src omits wildcard https: and data:; data:image/* previews will emit expected console reports.
+    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; connect-src 'self' https://auth.example.com https://api.example.com; img-src 'self' https://cdn.example.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';" always;
 
     # Next.js app (filix-merchant)
     location / {

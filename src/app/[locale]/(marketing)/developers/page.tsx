@@ -3,6 +3,7 @@ import { getEnv } from "@/lib/env";
 import { generateMarketingMetadata } from "@/lib/seo/generate-marketing-metadata";
 import { getMarketingPageSeo } from "@/lib/seo/marketing-page-seo";
 import { softwareApplicationSchema } from "@/lib/seo/json-ld";
+import JsonLd from "@/components/seo/JsonLd";
 import DevelopersContent from "./DevelopersContent";
 
 type PageProps = {
@@ -12,15 +13,6 @@ type PageProps = {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   return generateMarketingMetadata(locale, "developers");
-}
-
-function JsonLd({ data }: { data: Record<string, unknown> }) {
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
-    />
-  );
 }
 
 export default async function DevelopersPage({ params }: PageProps) {

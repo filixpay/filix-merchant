@@ -8,19 +8,11 @@ import { getHelpHomeSeo } from "@/lib/seo/help-home-seo";
 import { helpBreadcrumbHomeName } from "@/lib/seo/help-page-seo";
 import { breadcrumbListSchema } from "@/lib/seo/json-ld";
 import { getEnv } from "@/lib/env";
+import JsonLd from "@/components/seo/JsonLd";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
 };
-
-function JsonLd({ data }: { data: Record<string, unknown> }) {
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
-    />
-  );
-}
 
 export async function generateMetadata({
   params,

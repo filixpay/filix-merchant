@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { organizationSchema, webSiteSchema } from "@/lib/seo/json-ld";
+import JsonLd from "@/components/seo/JsonLd";
 import HomePageContent from "./HomePageContent";
 
 type PageProps = {
@@ -34,15 +35,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description: seo.description,
     keywords: seo.keywords,
   });
-}
-
-function JsonLd({ data }: { data: Record<string, unknown> }) {
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
-    />
-  );
 }
 
 export default async function HomePage() {

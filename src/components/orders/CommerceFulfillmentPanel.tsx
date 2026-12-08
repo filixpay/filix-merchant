@@ -11,6 +11,7 @@ import {
     type CommerceOrderFulfillmentDetail,
 } from "@/lib/api/domains/commerce/fulfillment";
 import { formatDateTime } from "./order-list-model";
+import { sanitizeHttpUrl } from "@/lib/security/safe-url";
 import {
     canSubmitCommerceFulfillment,
     createFulfillmentIdempotencyKey,
@@ -181,14 +182,20 @@ export default function CommerceFulfillmentPanel({ order, accessToken, active }:
                             {
                                 title: t("columns.tracking_number"),
                                 dataIndex: "trackingNumber",
-                                render: (value: string, row) =>
-                                    row.trackingUrl ? (
-                                        <Typography.Link href={row.trackingUrl} target="_blank" rel="noreferrer">
+                                render: (value: string, row) => {
+                                    const safeTrackingUrl = sanitizeHttpUrl(row.trackingUrl);
+                                    return safeTrackingUrl ? (
+                                        <Typography.Link
+                                            href={safeTrackingUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
                                             {value}
                                         </Typography.Link>
                                     ) : (
                                         value
-                                    ),
+                                    );
+                                },
                             },
                             {
                                 title: t("columns.requested_at"),
@@ -226,7 +233,21 @@ export default function CommerceFulfillmentPanel({ order, accessToken, active }:
                         >
                             <Input maxLength={255} placeholder={t("placeholders.tracking_number")} />
                         </Form.Item>
-                        <Form.Item name="trackingUrl" label={t("fields.tracking_url")}>
+                        <Form.Item
+                            name="trackingUrl"
+                            label={t("fields.tracking_url")}
+                            rules={[
+                                {
+                                    validator: async (_, value?: string) => {
+                                        const trimmed = value?.trim();
+                                        if (!trimmed) return;
+                                        if (!sanitizeHttpUrl(trimmed)) {
+                                            throw new Error("Tracking URL must use http:// or https:// without credentials");
+                                        }
+                                    },
+                                },
+                            ]}
+                        >
                             <Input maxLength={2048} placeholder={t("placeholders.tracking_url")} />
                         </Form.Item>
                         <Button type="primary" htmlType="submit" loading={submitting}>
